@@ -1,0 +1,5 @@
+participant_id,trial_num,condition,stimulus_file,audio_onset_time,trial_start_annotation_time,trial_baseline_annotation_time
+lm2_1,1,slider,study0_0_0_Bb_O.wav,39.1488,37.10993048700038,37.13182832500024
+lm2_1,2,fixation,study0_1_0_Bb_O.wav,140.7944,138.75824192200162,138.77721368700077
+lm2_1,3,fixation,study0_0_0_Bb_O.wav,239.8227,237.78692813499583,237.80578550899736
+lm2_1,4,slider,study0_1_0_Bb_O.wav,338.7846,336.738922595996,336.76766018099806
