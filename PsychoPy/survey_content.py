@@ -20,7 +20,7 @@ CONSENT_TEXT = (
     "order to participate. You will be given further instructions in person and also written "
     "explanations on how to make these ratings on the next page.\n\n"
 
-    "You can earn 1.0 SONA credit upon completing this study. The study will take approximately "
+    "You can earn 1.5 SONA credit upon completing this study. The study will take approximately "
     "60 minutes in total.\n\n"
 
     "The purpose of this study is to explore how people experience pleasantness when listening to "
@@ -86,19 +86,19 @@ INSTRUCTION_PAGES = [
 
     ("The Eye Tracker (2 of 2)",
      "The headset measures the size of your pupils. "
-     "For good data, keep your eyes and head steady while the music plays.\n\n"
+     "Please follow the following instructions to help with data collection.\n\n"
 
      "**Instructions**\n\n"
 
+     "\u2022  Throughout the experiment, keep your head still and do not touch the headset.\n"
      "\u2022  While you listen and rate, keep your gaze on the cross in the middle of the slider. "
      "You do not need to stare hard, just avoid looking around. "
-     "Use your peripheral vision to follow the marker.\n"
-     "\u2022  Throughout the experiment, keep your head still and do not touch the headset.\n\n"
+     "Use your peripheral vision to follow the marker.\n\n"
 
      "**Breaks**\n\n"
 
-     "After each block, the experimenter will come in to check the headset.\n"
-     "Right after this page, and again after each break, there will be a short eye tracker check. "
+     "\u2022  After each block, the experimenter will come in to check the headset.\n"
+     "\u2022  After this page, and again after each break, there will be a short eye tracker check. "
      "A dot will move slowly around the screen. Follow it with your eyes and keep your head still."),
 ]
 
@@ -108,7 +108,7 @@ PRE_TRIAL_TEXT = (
     + PLEASANT_DEFINITION + "\n\n"
     "Keep the mouse button pressed until the music ends. "
     "Look at the cross in the middle of the slider.\n\n"
-    "Need a rest first? Take it now and tell the experimenter. "
+    "If you need a rest now, tell the experimenter and do not press \u201cNext\u201d. "
     "They will re-fit your headset when you are ready."
 )
 
@@ -148,8 +148,8 @@ MAIN_TASK_INTRO = (
 
 # Shared end of every break page
 _BREAK_WAIT = (
-    "Relax and rest your eyes. Please stay seated and do not adjust the headset yourself. "
-    "The experimenter will come in shortly to check it."
+    "Feel free to relax and rest your eyes. Please stay seated and do not adjust the headset yourself. "
+    "The experimenter will come in shortly to check it. "
 )
 
 # Break pages shown before blocks 2, 3 and 4 (index 0 = after block 1)
