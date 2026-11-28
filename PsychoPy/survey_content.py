@@ -90,7 +90,7 @@ INSTRUCTION_PAGES = [
 
      "**Instructions**\n\n"
 
-     "\u2022  Throughout the experiment, keep your head still and do not touch the headset.\n"
+     "\u2022  Throughout the experiment, keep your head still and your eyes open at all times towards the screen. Do not touch the headset.\n"
      "\u2022  While you listen and rate, keep your gaze on the cross in the middle of the slider. "
      "You do not need to stare hard, just avoid looking around. "
      "Use your peripheral vision to follow the marker.\n\n"
