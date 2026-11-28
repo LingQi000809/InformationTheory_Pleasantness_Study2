@@ -92,12 +92,20 @@ class ExperimentAborted(Exception):
     """Raised by QUIT_KEY; the main script catches it, saves and shuts down cleanly."""
 
 
-def poll_control_keys():
-    """Call once per frame. Returns True if the testing skip key was pressed."""
-    keys = event.getKeys([config.QUIT_KEY, config.SKIP_KEY])
+def poll_keys(extra_keys=()):
+    """
+    Call once per frame. Handles the quit key; returns (skipped, pressed): whether the
+    testing skip key was pressed, and which of `extra_keys` were pressed since the last call.
+    """
+    keys = event.getKeys([config.QUIT_KEY, config.SKIP_KEY, *extra_keys])
     if config.QUIT_KEY in keys:
         raise ExperimentAborted()
-    return config.ALLOW_SKIP and config.SKIP_KEY in keys
+    return config.ALLOW_SKIP and config.SKIP_KEY in keys, [k for k in keys if k in extra_keys]
+
+
+def poll_control_keys():
+    """Call once per frame. Returns True if the testing skip key was pressed."""
+    return poll_keys()[0]
 
 
 # ─────────────────────────────────────────────
@@ -135,6 +143,19 @@ def mouse_pos_height(mouse, win):
     return x * aspect / 2, y / 2
 
 
+def rounded_rect_vertices(width, height, radius, segments=8):
+    """Vertices of a rectangle with rounded corners, centred on (0, 0), for visual.ShapeStim."""
+    import math
+    radius = min(radius, width / 2, height / 2)
+    hw, hh = width / 2 - radius, height / 2 - radius
+    verts = []
+    for cx, cy, start in [(hw, hh, 0), (-hw, hh, 90), (-hw, -hh, 180), (hw, -hh, 270)]:
+        for i in range(segments + 1):
+            a = math.radians(start + 90 * i / segments)
+            verts.append((cx + radius * math.cos(a), cy + radius * math.sin(a)))
+    return verts
+
+
 def _hit(pos, center, half_size):
     return (abs(pos[0] - center[0]) <= half_size[0]
             and abs(pos[1] - center[1]) <= half_size[1])
@@ -150,8 +171,8 @@ class Button:
         pos = pos or layout_for(win).next_button_pos
         self.pos, self.half_size = pos, (size[0] / 2, size[1] / 2)
         self.enabled = True
-        self.box = visual.Rect(win, width=size[0], height=size[1], pos=pos,
-                               units="height", lineColor=None)
+        self.box = visual.ShapeStim(win, vertices=rounded_rect_vertices(*size, radius=size[1] / 2),
+                                    pos=pos, units="height", lineColor=None)
         self.label = make_text(win, text, pos, bold=True)
 
     def contains(self, pos):
@@ -162,7 +183,7 @@ class Button:
 
     def draw(self):
         self.box.fillColor = config.ACCENT_COLOR if self.enabled else config.DISABLED_COLOR
-        self.label.color = config.TEXT_COLOR if self.enabled else config.MUTED_COLOR
+        self.label.color = config.ACCENT_TEXT_COLOR if self.enabled else config.MUTED_COLOR
         self.box.draw()
         self.label.draw()
 
@@ -353,10 +374,12 @@ class Conditional:
 
 
 class ContinuousSlider:
-    """Click/drag slider from vmin to vmax in norm units. Replaces visual.Slider for the
-    continuous rating, whose getRating() only ever returned the start value."""
+    """Click/drag slider from vmin to vmax. Position, width and mouse logic are in norm units
+    (the window's units); shapes are drawn in height units so the track ends and the knob stay
+    round on any aspect ratio. Replaces visual.Slider, whose getRating() only ever returned
+    the start value."""
 
-    def __init__(self, win, mouse, pos=(0, -0.45), width=1.5,
+    def __init__(self, win, mouse, pos=config.SLIDER_POS, width=config.SLIDER_WIDTH,
                  vmin=config.CONTINUOUS_SCALE_MIN, vmax=config.CONTINUOUS_SCALE_MAX,
                  start=config.CONTINUOUS_SCALE_START, click_height=0.25,
                  show_labels=True, show_marker=True):
@@ -365,30 +388,51 @@ class ContinuousSlider:
         self.width, self.y = width, pos[1]
         self.x0 = pos[0] - width / 2
         self.click_height = click_height     # +/- vertical tolerance for starting a drag
-        self.line = visual.Rect(win, width=width, height=0.012, pos=pos,
-                                fillColor="white", lineColor="white")
-        self.ticks, self.labels = [], []
-        for val, text in [(vmin, f"Very Unpleasant\n{vmin}"),
-                          ((vmin + vmax) / 2, f"Neutral\n{(vmin + vmax) // 2}"),
-                          (vmax, f"Very Pleasant\n{vmax}")]:
-            x = self._val_to_x(val)
-            self.ticks.append(visual.Rect(win, width=0.006, height=0.06, pos=(x, self.y),
-                                          fillColor="white", lineColor="white"))
-            if show_labels:
-                self.labels.append(visual.TextStim(win, text=text, pos=(x, self.y - 0.12),
-                                                   height=0.04, color=[0.6, 0.6, 0.6],
-                                                   wrapWidth=0.5))
+        self._aspect = win.size[0] / win.size[1]
+        h = self._to_height
+        track_w = width * self._aspect / 2
+        self.line = visual.ShapeStim(win, vertices=rounded_rect_vertices(track_w, 0.008, 0.004),
+                                     pos=h(pos), units="height", fillColor=config.SLIDER_COLOR,
+                                     lineColor=None)
+        # the centre tick crossing the track is the "cross" participants rest their gaze on;
+        # it is drawn on top of the knob so it never disappears
+        self.ticks = [visual.ShapeStim(win, vertices=rounded_rect_vertices(0.004, 0.036, 0.002),
+                                       pos=h((pos[0], self.y)), units="height",
+                                       fillColor=config.SLIDER_COLOR, lineColor=None)]
+        # small, muted end labels just beyond each end of the track
+        self.labels = []
+        if show_labels:
+            gap = 0.025
+            left, right = h((self.x0, self.y))[0], h((self.x0 + width, self.y))[0]
+            for text, x, side in [("Very\nunpleasant", left - gap, "right"),
+                                  ("Very\npleasant", right + gap, "left")]:
+                self.labels.append(visual.TextStim(win, text=text, pos=(x, h(pos)[1]), height=0.018,
+                                                   units="height", color=config.MUTED_COLOR,
+                                                   font=config.FONT, alignText=side,
+                                                   anchorHoriz=side, wrapWidth=0.2))
         self.show_marker = show_marker
-        self.marker = visual.Rect(win, width=0.02, height=0.1, pos=(0, self.y),
-                                  fillColor=config.ACCENT_COLOR, lineColor="white")
+        # dark rounded bar, taller than the track (dark, so it adds no bright spot)
+        self.marker = visual.ShapeStim(win, vertices=rounded_rect_vertices(0.024, 0.05, 0.005),
+                                       units="height", fillColor=config.ACCENT_COLOR, lineColor=None)
         self.reset()
+
+    def _to_height(self, norm_pos):
+        return norm_pos[0] * self._aspect / 2, norm_pos[1] / 2
 
     def _val_to_x(self, v):
         return self.x0 + (v - self.vmin) / (self.vmax - self.vmin) * self.width
 
+    def _place_marker(self):
+        self.marker.pos = self._to_height((self._val_to_x(self.value), self.y))
+
+    def set_value(self, value):
+        """Moves the knob as if the participant had dragged it (used for previews/screenshots)."""
+        self.value, self.touched = value, True
+        self._place_marker()
+
     def reset(self):
         self.value, self.touched, self._dragging = self.start, False, False
-        self.marker.pos = (self._val_to_x(self.value), self.y)
+        self._place_marker()
 
     def update(self):
         """Call once per frame, before getRating()."""
@@ -405,7 +449,7 @@ class ContinuousSlider:
                 if config.DEBUG_SLIDER and new != self.value:
                     print(f"slider value={new}")
                 self.value, self.touched = new, True
-                self.marker.pos = (self._val_to_x(new), self.y)
+                self._place_marker()
         else:
             self._dragging = False
 
@@ -415,12 +459,12 @@ class ContinuousSlider:
 
     def draw(self):
         self.line.draw()
+        if self.show_marker:
+            self.marker.draw()
         for t in self.ticks:
             t.draw()
         for l in self.labels:
             l.draw()
-        if self.show_marker:
-            self.marker.draw()
 
 
 # ─────────────────────────────────────────────
@@ -445,7 +489,7 @@ class SessionProgress:
         if self._track is None:
             y = layout.card_height / 2 - 0.02
             self._track = visual.Rect(win, width=layout.width, height=0.006, pos=(0, y),
-                                      units="height", fillColor=config.STRIPE_COLOR, lineColor=None)
+                                      units="height", fillColor=config.DISABLED_COLOR, lineColor=None)
             self._fill = visual.Rect(win, width=layout.width, height=0.006, pos=(0, y),
                                      units="height", fillColor=config.ACCENT_COLOR, lineColor=None)
         self._track.draw()
@@ -460,19 +504,24 @@ session_progress = SessionProgress()
 
 
 def run_page(win, widgets=(), is_complete=lambda: True, next_label="Next",
-             decorations=(), progress_text=""):
+             decorations=(), progress_text="", key_actions=None):
     """
     Draw a card with widgets until the participant clicks an enabled Next button.
+    next_label=None hides the button, so only a key in `key_actions` can end the page.
+    key_actions: {key: callback}; a callback returning True ends the page, anything else
+    returns to it (e.g. after running another routine).
     Returns (page_rt, skipped): seconds from first draw to submit, and whether the
     testing skip key was used (widget values may then still be None).
     """
+    key_actions = key_actions or {}
     mouse = event.Mouse(win=win)
     layout = layout_for(win)
     card = visual.Rect(win, width=layout.card_width, height=layout.card_height, units="height",
                        fillColor=config.CARD_COLOR, lineColor=None)
     progress = make_text(win, progress_text, (layout.left, layout.footer_y),
                          height=SMALL_HEIGHT, color=config.MUTED_COLOR, align="left")
-    next_button = Button(win, next_label)
+    next_button = Button(win, next_label or "")
+    next_button.visible = next_label is not None
     page_clock = core.Clock()
     win.callOnFlip(page_clock.reset)
     was_pressed = True   # ignore a click held over from the previous page
@@ -487,7 +536,7 @@ def run_page(win, widgets=(), is_complete=lambda: True, next_label="Next",
         if clicked:
             for widget in widgets:
                 widget.handle_click(pos)
-        next_button.enabled = bool(is_complete())
+        next_button.enabled = next_button.visible and bool(is_complete())
 
         card.draw()
         for stim in decorations:
@@ -496,12 +545,19 @@ def run_page(win, widgets=(), is_complete=lambda: True, next_label="Next",
         for widget in widgets:
             widget.draw()
         progress.draw()
-        next_button.draw()
+        if next_button.visible:
+            next_button.draw()
         win.flip()
 
         if clicked and next_button.contains(pos):
             page_rt = page_clock.getTime()
             core.wait(0.2)
             return page_rt, False
-        if poll_control_keys():
+        skipped, pressed = poll_keys(list(key_actions))
+        if skipped:
             return page_clock.getTime(), True
+        for key in pressed:
+            if key_actions[key]() is True:
+                return page_clock.getTime(), False
+            was_pressed = True     # the routine may have ended with the mouse held down
+            event.clearEvents()

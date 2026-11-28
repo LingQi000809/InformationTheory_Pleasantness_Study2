@@ -103,10 +103,76 @@ def _centered_block(win, title, body, below=0.0):
     return stims, y + shift
 
 
-def show_text_page(win, title, body, next_label="Next"):
-    """Text-only page, laid out by _centered_block."""
+def show_text_page(win, title, body, next_label="Next", progress_text="", key_actions=None):
+    """Text-only page, laid out by _centered_block. See ui.run_page for key_actions."""
     stims, _ = _centered_block(win, title, body)
-    return ui.run_page(win, next_label=next_label, decorations=stims)
+    return ui.run_page(win, next_label=next_label, decorations=stims,
+                       progress_text=progress_text, key_actions=key_actions)
+
+
+def show_break_page(win, body, run_eye_model_routine):
+    """
+    Break between blocks. There is no Next button: the experimenter checks the headset and
+    presses CONTINUE_KEY; EYE_MODEL_KEY runs the look-around routine and returns here.
+    Returns the break's duration in seconds.
+    """
+    print(f"\n*** BREAK: participant is waiting. After checking the headset press "
+          f"'{config.CONTINUE_KEY}' to continue ('{config.EYE_MODEL_KEY}' = look-around "
+          f"routine for re-fitting the 3D eye model). ***\n")
+    stims, _ = _centered_block(win, "Break", body)
+    duration, _ = ui.run_page(win, next_label=None, decorations=stims, key_actions={
+        config.CONTINUE_KEY: lambda: True,
+        config.EYE_MODEL_KEY: run_eye_model_routine,
+    })
+    return duration
+
+
+# dot positions for the look-around routine (norm units): centre, the 8 points around the
+# screen edge, back to centre. Looking in many directions lets Pupil Capture's 3D eye model
+# re-fit after the headset has been moved.
+EYE_MODEL_POINTS = [(0, 0), (-0.8, 0.75), (0, 0.75), (0.8, 0.75), (0.8, 0), (0.8, -0.75),
+                    (0, -0.75), (-0.8, -0.75), (-0.8, 0), (0, 0)]
+
+
+def run_eye_check(win, intro_text):
+    """Intro page ("Start"), then the look-around routine. Run after every 3D-model reset:
+    before the practice baseline and after each break."""
+    show_text_page(win, "Eye Tracker Check", intro_text, next_label="Start")
+    run_eye_model_routine(win)
+
+
+def run_eye_model_routine(win, glide=0.5, lead_in=1.5):
+    """Participant follows a dot around the screen (about 13 s). The dot first rests at the
+    centre for `lead_in` seconds so the participant can find it, then visits the 8 edge points."""
+    print("Look-around routine running...")
+    dot = visual.Circle(win, radius=0.012, edges=48, units="height", lineColor=None,
+                        fillColor=config.TEXT_COLOR)
+    centre = visual.Circle(win, radius=0.003, edges=24, units="height", lineColor=None,
+                           fillColor=config.BACKGROUND_COLOR)
+    aspect = win.size[0] / win.size[1]
+
+    def show(norm_pos):   # norm -> height units, as the dot uses height units to stay round
+        pos = (norm_pos[0] * aspect / 2, norm_pos[1] / 2)
+        dot.pos = centre.pos = pos
+        dot.draw()
+        centre.draw()
+
+    clock = core.Clock()
+    while clock.getTime() < lead_in:
+        show(EYE_MODEL_POINTS[0])
+        win.flip()
+        if ui.poll_control_keys():
+            return
+    for start, end in zip(EYE_MODEL_POINTS, EYE_MODEL_POINTS[1:]):
+        clock.reset()
+        while (t := clock.getTime()) < glide + config.EYE_MODEL_POINT_DURATION:
+            f = min(t / glide, 1.0)
+            f = f * f * (3 - 2 * f)   # ease in and out, easier to follow than constant speed
+            show((start[0] + (end[0] - start[0]) * f, start[1] + (end[1] - start[1]) * f))
+            win.flip()
+            if ui.poll_control_keys():
+                return
+    print("Look-around routine done.")
 
 
 def run_consent(win, consent_text, agreement_text):
@@ -133,12 +199,13 @@ def run_audio_check(win, audio, body):
 
 
 def show_baseline_screen(win, duration, message, on_first_flip=None):
-    """`message` at the listening-screen instruction position above a bare, non-interactive
-    copy of the listening-screen slider, so layout and luminance match the listening screen.
+    """`message` (may be empty) above a non-interactive copy of the listening screen's slider
+    (labels and marker at the start value included), so the baseline is visually identical to
+    the listening screen and audio onset is the only change.
     `on_first_flip` runs when the screen first appears (e.g. to send a pupil annotation)."""
-    slider = ui.ContinuousSlider(win, event.Mouse(win=win), show_labels=False, show_marker=False)
-    message_stim = visual.TextStim(win, text=message, pos=(0, 0.55), height=0.05,
-                                   color="white", wrapWidth=1.7, alignText="center")
+    slider = ui.ContinuousSlider(win, event.Mouse(win=win))
+    message_stim = visual.TextStim(win, text=message, pos=(0, 0.55), height=0.05, font=config.FONT,
+                                   color=config.TEXT_COLOR, wrapWidth=1.7, alignText="center")
     clock = core.Clock()
     win.callOnFlip(clock.reset)
     if on_first_flip:
@@ -279,30 +346,17 @@ def run_matrix_questionnaire(win, id_prefix, title, instruction, items, scale_la
 # ─────────────────────────────────────────────
 
 class ListeningScreen:
-    """Layout shown while a stimulus plays (norm units)."""
+    """Shown while a stimulus plays: only the slider with its two end labels, in the same
+    place as on the baseline screen. The instructions are on the page before each trial."""
 
-    def __init__(self, win, instruction_text):
+    def __init__(self, win):
         self.slider = ui.ContinuousSlider(win, event.Mouse(win=win))
-        instruction, bottom = ui.stack_paragraphs(
-            lambda p, y, bold: visual.TextStim(win, text=p, pos=(-0.75, y), height=0.05, color="white",
-                                               wrapWidth=1.5, alignText="left", anchorHoriz="left",
-                                               anchorVert="top", bold=bold),
-            instruction_text, 0, 0.03)
-        ui.shift_y(instruction, 0.55 - bottom / 2)   # block stays centred at y = 0.55
-        self.texts = instruction + [
-            visual.TextStim(win, text="Rating", pos=(-0.75, -0.33), height=0.04,
-                            color=[0.6, 0.6, 0.6], anchorHoriz="left"),
-            visual.TextStim(win, text="You will be able to continue once the track has finished playing.",
-                            pos=(0, -0.75), height=0.04, color=[0.6, 0.6, 0.6]),
-        ]
 
     def reset(self):
         self.slider.reset()
 
     def update_and_draw(self):
         """Draws one frame; returns the current rating (None until touched)."""
-        for text in self.texts:
-            text.draw()
         self.slider.update()
         self.slider.draw()
         return self.slider.getRating()

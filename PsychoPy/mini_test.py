@@ -352,7 +352,7 @@ def run_mini_session(win, pupil, logs, plan, cond_writer, cond_file):
         lambda: screens.run_audio_check(win, sound.Sound(config.VOLUME_CHECK_STIMULUS),
                                         content.AUDIO_CHECK_TEXT),
         lambda: screens.show_text_page(win, "Instructions", MINI_INSTRUCTIONS, next_label="Next"),
-        lambda: ling.run_pupil_baseline(win, pupil, logs),
+        lambda: ling.run_practice_baseline(win, pupil, logs),
         *[trial_step(i, path, cond) for i, (path, cond) in enumerate(plan, start=1)],
     ]
 
@@ -395,7 +395,7 @@ def main():
         machine=config.MACHINE, pupil_connected=pupil.connected,
         psychopy_version=psychopy.__version__, python_version=platform.python_version(),
         platform=platform.platform(), window_size=[int(px) for px in win.size],
-        frame_rate=win.getActualFrameRate(), random_seed=random_seed,
+        frame_rate=ling.measure_frame_rate(win), random_seed=random_seed,
         mini_test_order=[{"trial_num": i, "condition": c, "stimulus_file": os.path.basename(p)}
                          for i, (p, c) in enumerate(plan, start=1)],
         config=ling.config_snapshot(),

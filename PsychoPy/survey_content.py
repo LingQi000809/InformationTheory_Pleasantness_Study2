@@ -60,44 +60,74 @@ AUDIO_CHECK_TEXT = (
     "You can replay the sound as often as you like."
 )
 
-LISTENING_INSTRUCTIONS = (
-    "You will listen to 38 musical sequences, each approximately 1.5 minutes long. You will "
-    "complete a questionnaire after the first half of the sequences and another at the end.\n\n"
+# Definition of "pleasant", repeated on every page that asks for a pleasantness rating
+PLEASANT_DEFINITION = "**\u201cPleasant\u201d means how much you like the sound aesthetically, not what emotion it expresses.**"
 
-    "Before each sequence, you will hear one example chord followed by four short clicks as a "
-    "countdown. The sequence begins immediately after the countdown.\n\n"
+# Two short instruction pages: (title, body). Short sentences, no colons or dashes.
+INSTRUCTION_PAGES = [
+    ("The Listening Task (1 of 2)",
+     "You will hear 38 musical sequences, each about 1.5 minutes long. "
+     "They come in 4 blocks, with a break after each block. "
+     "You will also answer a few questionnaires, once halfway through and once at the end.\n\n"
 
-    "While the sequence plays, move the slider continuously to indicate how pleasant or "
-    "unpleasant you find the sounds from moment to moment.\n\n"
+     "**Each sequence goes like this**\n\n"
 
-    "Please try to use the full range of the slider. Over the course of the experiment, try to select "
-    "the extreme ends of the scale (“Very Unpleasant” or “Very Pleasant”) at least 5 times.\n\n"
+     "1.  First, you will hear a countdown of one chord followed by four clicks. "
+     "Be ready to start rating as soon as it ends.\n"
+     "2.  Use the slider to continuously rate how pleasant the chords sound as they play. "
+     + PLEASANT_DEFINITION.strip("*") + "\n"
+     "3.  When the music ends, answer two questions about the whole sequence.\n\n"
 
-    "**Evaluate “pleasantness” in terms of aesthetics (how much you like the sound) "
-    "rather than emotions.**\n\n"
+     "**Using the slider**\n\n"
 
-    "When the sequence ends, you will rate its overall pleasantness and arousal.\n\n"
+     "\u2022  Click on the slider and keep the mouse button pressed until the music ends.\n"
+     "\u2022  Drag right for more pleasant. Drag left for less pleasant.\n"
+     "\u2022  Try to use the full range of the slider."),
 
-    "Please keep your head still and your eyes on the screen while the music plays.\n\n"
+    ("The Eye Tracker (2 of 2)",
+     "The headset measures the size of your pupils. "
+     "For good data, keep your eyes and head steady while the music plays.\n\n"
 
-    "Click “Next” to continue."
+     "**Instructions**\n\n"
+
+     "\u2022  While you listen and rate, keep your gaze on the cross in the middle of the slider. "
+     "You do not need to stare hard, just avoid looking around. "
+     "Use your peripheral vision to follow the marker.\n"
+     "\u2022  Throughout the experiment, keep your head still and do not touch the headset.\n\n"
+
+     "**Breaks**\n\n"
+
+     "After each block, the experimenter will come in to check the headset.\n"
+     "Right after this page, and again after each break, there will be a short eye tracker check. "
+     "A dot will move slowly around the screen. Follow it with your eyes and keep your head still."),
+]
+
+# Page before every sequence (replaces the instructions that used to be on the listening screen)
+PRE_TRIAL_TEXT = (
+    "After the countdown, rate the music with the slider as it plays.\n\n"
+    + PLEASANT_DEFINITION + "\n\n"
+    "Keep the mouse button pressed until the music ends. "
+    "Look at the cross in the middle of the slider.\n\n"
+    "Need a rest first? Take it now and tell the experimenter. "
+    "They will re-fit your headset when you are ready."
 )
 
-LISTENING_SCREEN_TEXT = (
-    "After the countdown, keep moving the slider to indicate how pleasant or unpleasant "
-    "you find the sounds as you listen.\n\n"
-    "**Evaluate “pleasantness” in terms of aesthetics rather than emotions.**"
+# Intro page of the eye tracker check (before the practice baseline and after every break)
+EYE_CHECK_TEXT = (
+    "A dot will move slowly around the screen. Follow it with your eyes and keep your head still.\n\n"
+    "This helps the eye tracker adjust to your eyes. It takes about 15 seconds.\n\n"
+    "Click \u201cStart\u201d when you are ready."
 )
 
 OVERALL_PLEASANTNESS_PROMPT = (
     "How pleasant or unpleasant did you find that sequence overall?\n\n"
-    "**Evaluate “pleasantness” in terms of aesthetics rather than emotions.**\n\n"
+    + PLEASANT_DEFINITION + "\n\n"
     "(1 = Very unpleasant,  6 = Very pleasant)"
 )
 
 OVERALL_AROUSAL_PROMPT = (
     "How arousing did you find that sequence overall?\n\n"
-    "**Evaluate “arousal” as how calm or energetic you perceive the music to be, regardless of your own mood.**\n\n"
+    "**Evaluate \u201carousal\u201d as how calm or energetic you perceive the music to be, regardless of your own mood.**\n\n"
     "(1 = Very relaxing or dull,  6 = Very exciting or tense)"
 )
 
@@ -106,24 +136,43 @@ PRACTICE_INTRO = (
     "If you have any questions about the task, you are welcome to ask the experimenter at any time."
 )
 
-# Shown during the pupil baseline; deliberately reads like a loading message, not an instruction
-BASELINE_MESSAGE = "Preparing the experiment, please wait..."
+# Shown during the practice baseline; deliberately reads like a loading message, not an instruction
+PRACTICE_BASELINE_MESSAGE = "Preparing the experiment, please wait..."
 
 TRIAL_BASELINE_MESSAGE = ""   # shown before each sequence
 
 MAIN_TASK_INTRO = (
     "The practice is over. The main listening task starts now.\n\n"
-    "If anything about the task is unclear, please ask the experimenter before you click “Start”."
+    "Is anything about the task unclear? Please ask the experimenter before you click \u201cNext\u201d."
 )
 
+# Shared end of every break page
+_BREAK_WAIT = (
+    "Relax and rest your eyes. Please stay seated and do not adjust the headset yourself. "
+    "The experimenter will come in shortly to check it."
+)
+
+# Break pages shown before blocks 2, 3 and 4 (index 0 = after block 1)
+BREAK_TEXTS = [
+    "**Well done! Block 1 of 4 is complete.**\n\n"
+    "You are already a quarter of the way through.\n\n" + _BREAK_WAIT,
+
+    "**Thank you! You are halfway through the listening task.**\n\n"
+    "Only two blocks to go.\n\n" + _BREAK_WAIT,
+
+    "**Great work! 3 of 4 blocks are done.**\n\n"
+    "Just one more block to go.\n\n" + _BREAK_WAIT,
+]
+
 FIRST_HALF_DONE = (
-    "You have finished the first half of the listening task.\n\n"
+    "**Block 2 of 4 is complete. You are halfway through the listening task!**\n\n"
     "Next, please answer a few questions about yourself."
 )
 
-SECOND_HALF_INTRO = "Thank you! The second half of the listening task starts now."
-
-FINAL_QUESTIONNAIRE_INTRO = "The listening task is complete. Finally, please answer a few questions about yourself."
+FINAL_QUESTIONNAIRE_INTRO = (
+    "**All 4 blocks are done. That was the whole listening task!**\n\n"
+    "Finally, please answer a few questions about yourself."
+)
 
 # ─────────────────────────────────────────────
 # DEMOGRAPHICS

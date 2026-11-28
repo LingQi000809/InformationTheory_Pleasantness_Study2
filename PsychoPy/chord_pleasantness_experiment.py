@@ -4,13 +4,20 @@ Chord Pleasantness Experiment
 PsychoPy experiment for in-person study of chord pleasantness ratings
 with Pupil Labs (Pupil Capture) pupillometry integration.
 
-Session flow:
-  Consent -> Audio adjustment -> Instructions -> Pupil baseline -> Practice trial
-  -> Block 1 (first half of STIMULI_DIR) -> Demographics -> BMRQ
-  -> Block 2 (second half) -> Gold-MSI
+Session flow (block sizes from config.BLOCK_SIZES, e.g. 10/9/10/9):
+  Consent -> Audio adjustment -> Instructions (2 pages) -> Eye tracker check
+  -> Practice baseline -> Practice trial
+  -> Block 1 -> Break -> Eye tracker check
+  -> Block 2 -> Demographics -> BMRQ -> Break -> Eye tracker check
+  -> Block 3 -> Break -> Eye tracker check
+  -> Block 4 -> Gold-MSI
+Break pages have no Next button: the experimenter checks the headset and presses
+CONTINUE_KEY. The eye tracker check (intro page + follow-the-dot routine) lets Pupil Capture's
+3D eye model re-fit after the experimenter resets it; EYE_MODEL_KEY runs the routine on demand.
 
 Structure per trial:
-  0. Pupil baseline: "Please wait..." screen for TRIAL_BASELINE_DURATION
+  0a. "Next sequence" page with the rating reminder; the participant clicks Start
+  0b. Pupil baseline: the listening screen without audio for TRIAL_BASELINE_DURATION
   1. Audio file plays (countdown + chords at 2.4s each; length read from the file)
   2. Continuous pleasantness slider active throughout (advance LOCKED until audio ends)
   3. ZMQ annotations sent to Pupil Capture at each chord onset (after countdown)
@@ -108,24 +115,46 @@ def build_stimulus_plan(rng):
         if not os.path.isfile(path):
             raise FileNotFoundError(f"{name} not found: '{os.path.abspath(path)}'")
     main = load_stimuli(config.STIMULI_DIR, rng)
-    half = len(main) // 2
-    return {
-        "practice":  [config.PRACTICE_STIMULUS],
-        "main_1":    main[:half],
-        "main_2":    main[half:],
-    }
+    if sum(config.BLOCK_SIZES) != len(main):
+        raise ValueError(f"BLOCK_SIZES {config.BLOCK_SIZES} add up to {sum(config.BLOCK_SIZES)}, "
+                         f"but '{config.STIMULI_DIR}' has {len(main)} stimuli")
+    plan, start = {"practice": [config.PRACTICE_STIMULUS]}, 0
+    for i, size in enumerate(config.BLOCK_SIZES, start=1):
+        plan[f"main_{i}"] = main[start:start + size]
+        start += size
+    return plan
 
 
 def open_window():
     win = visual.Window(
         fullscr=config.FULLSCREEN, 
         monitor=monitors.Monitor(config.MONITOR_NAME),
-        color="black", 
+        color=config.BACKGROUND_COLOR,
         units="norm"
     )
     win.mouseVisible = True
     win.recordFrameIntervals = True   # enables win.nDroppedFrames for the per-trial timing check
     return win
+
+
+def measure_frame_rate(win):
+    """win.getActualFrameRate(), with its "please wait" message in the theme's text colour.
+    PsychoPy colours that message itself (white on a mid-grey background), so the colour is
+    re-applied after each showMessage() call it makes."""
+    show_message = win.showMessage
+
+    def show_in_theme_color(msg):
+        show_message(msg)
+        textbox = getattr(win, "_splashTextbox", None)
+        if textbox is not None:
+            textbox.color = config.TEXT_COLOR
+
+    win.showMessage = show_in_theme_color
+    try:
+        return win.getActualFrameRate(infoMsg="Preparing the experiment, please wait...")
+    finally:
+        del win.showMessage   # back to the normal method
+        win.hideMessage()
 
 
 def config_snapshot():
@@ -201,8 +230,18 @@ def play_with_continuous_rating(win, listening_screen, pupil, audio, trial_num, 
     return audio_onset_time, skipped
 
 
-def run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path):
+def run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path, progress_label):
     stimulus_file = os.path.basename(audio_path)
+    # reminder page; the participant can rest here, so its duration is logged
+    pre_trial_wait, _ = screens.show_text_page(
+        win, progress_label, content.PRE_TRIAL_TEXT, next_label="Start",
+        key_actions={config.EYE_MODEL_KEY: lambda: screens.run_eye_model_routine(win)})
+    # straight after Start: the static listening screen, which stays up while the audio loads and
+    # the recording starts (~1.5 s), through the baseline, until audio onset; nothing visibly changes
+    listening_screen.reset()
+    listening_screen.slider.draw()
+    win.flip()
+
     audio = sound.Sound(audio_path)
     audio_duration = audio.getDuration()
     n_chords = max(0, int((audio_duration - config.COUNTDOWN_DURATION) // config.CHORD_DURATION))
@@ -237,6 +276,7 @@ def run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path):
     logs.trials.write_row({
         "block": block, "trial_num": trial_num, "stimulus_file": stimulus_file,
         "audio_duration": round(audio_duration, 3), "n_chords": n_chords,
+        "pre_trial_wait": round(pre_trial_wait, 3),
         "audio_onset_time": round(audio_onset_time, 4),
         "trial_start_annotation_time": trial_start_annotation_time,
         "trial_baseline_annotation_time": trial_baseline_annotation_time,
@@ -251,15 +291,17 @@ def run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path):
     core.wait(config.INTER_TRIAL_INTERVAL)
 
 
-def run_pupil_baseline(win, pupil, logs):
-    pupil.start_recording(f"sub-{logs.participant_id}_baseline")
-    start_time = pupil.annotate("baseline_start", duration=config.BASELINE_DURATION)
+def run_practice_baseline(win, pupil, logs):
+    """Separate recording of the listening screen (no audio) before the practice trial."""
+    pupil.start_recording(f"sub-{logs.participant_id}_practice_baseline")
+    start_time = pupil.annotate("practice_baseline_start", duration=config.PRACTICE_BASELINE_DURATION)
     try:
-        screens.show_baseline_screen(win, config.BASELINE_DURATION, content.BASELINE_MESSAGE)
-        end_time = pupil.annotate("baseline_end", duration=0)
+        screens.show_baseline_screen(win, config.PRACTICE_BASELINE_DURATION,
+                                     content.PRACTICE_BASELINE_MESSAGE)
+        end_time = pupil.annotate("practice_baseline_end", duration=0)
     finally:
         pupil.stop_recording()
-    logs.update_session_info(baseline_annotation_times={"start": start_time, "end": end_time})
+    logs.update_session_info(practice_baseline_annotation_times={"start": start_time, "end": end_time})
 
 # ─────────────────────────────────────────────
 # SESSION
@@ -274,8 +316,10 @@ def run_session(win, pupil, logs, plan, item_orders):
     list of steps (a screen, questionnaire or trial each), so the progress bar's total is
     simply len(steps) and stays right when steps are added or removed.
     """
-    listening_screen = screens.ListeningScreen(win, content.LISTENING_SCREEN_TEXT)
+    listening_screen = screens.ListeningScreen(win)
     trial_nums = itertools.count(1)   # numbering continues across blocks; practice is trial 0
+    n_main = sum(len(paths) for name, paths in plan.items() if name.startswith("main_"))
+    break_log = []
 
     def consent():
         consented, responses = screens.run_consent(win, content.CONSENT_TEXT, content.CONSENT_AGREEMENT)
@@ -288,7 +332,22 @@ def run_session(win, pupil, logs, plan, item_orders):
         return lambda: screens.show_text_page(win, title, body, next_label=next_label)
 
     def trial(block, trial_num, audio_path):
-        return lambda: run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path)
+        label = "Practice Sequence" if trial_num == 0 else f"Sequence {trial_num} of {n_main}"
+        return lambda: run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path, label)
+
+    def rest_break(before_block, text):
+        def run():
+            started = datetime.now()
+            duration = screens.show_break_page(win, text, lambda: screens.run_eye_model_routine(win))
+            break_log.append({"before_block": before_block,
+                              "start_wallclock": started.isoformat(timespec="seconds"),
+                              "duration": round(duration, 1)})
+            logs.update_session_info(breaks=break_log)
+            eye_check()
+        return run
+
+    def eye_check():
+        screens.run_eye_check(win, content.EYE_CHECK_TEXT)
 
     def block(name):
         return [trial(name, next(trial_nums), path) for path in plan[name]]
@@ -301,23 +360,28 @@ def run_session(win, pupil, logs, plan, item_orders):
         consent,
         lambda: screens.run_audio_check(win, sound.Sound(config.VOLUME_CHECK_STIMULUS),
                                         content.AUDIO_CHECK_TEXT),
-        page("Instructions", content.LISTENING_INSTRUCTIONS),
-        lambda: run_pupil_baseline(win, pupil, logs),
-        page("Practice", content.PRACTICE_INTRO, next_label="Start"),
+        *(page(title, body) for title, body in content.INSTRUCTION_PAGES),
+        eye_check,
+        lambda: run_practice_baseline(win, pupil, logs),
+        page("Practice", content.PRACTICE_INTRO),
         trial("practice", 0, config.PRACTICE_STIMULUS),
 
-        page("Instructions", content.MAIN_TASK_INTRO, next_label="Start"),
+        page("Instructions", content.MAIN_TASK_INTRO),
         *block("main_1"),
+        rest_break("main_2", content.BREAK_TEXTS[0]),
 
+        *block("main_2"),
         page(None, content.FIRST_HALF_DONE),
         questionnaire("demographics", lambda: screens.run_demographics(win, content.GENDER_OPTIONS)),
         questionnaire("bmrq", lambda: screens.run_matrix_questionnaire(
             win, "bmrq", None, content.MATRIX_INSTRUCTION,
             content.BMRQ_ITEMS, content.BMRQ_SCALE, order=item_orders["bmrq"])),
+        rest_break("main_3", content.BREAK_TEXTS[1]),
 
-        page(None, content.SECOND_HALF_INTRO, next_label="Start"),
-        *block("main_2"),
+        *block("main_3"),
+        rest_break("main_4", content.BREAK_TEXTS[2]),
 
+        *block("main_4"),
         page(None, content.FINAL_QUESTIONNAIRE_INTRO),
         questionnaire("gold_msi", lambda: screens.run_matrix_questionnaire(
             win, "gold_msi", None, content.MATRIX_INSTRUCTION,
@@ -335,7 +399,8 @@ def run_session(win, pupil, logs, plan, item_orders):
         progress.step()
 
     farewell = visual.TextStim(win, text="The study is now complete.\nThank you for your participation!",
-                               pos=(0, 0), height=0.07, color="white")
+                               pos=(0, 0), height=0.07,
+                               color=config.TEXT_COLOR, font=config.FONT)
     farewell.draw()
     win.flip()
     core.wait(3)
@@ -364,7 +429,7 @@ def main():
         machine=config.MACHINE, pupil_connected=pupil.connected,
         psychopy_version=psychopy.__version__, python_version=platform.python_version(),
         platform=platform.platform(), window_size=[int(px) for px in win.size],
-        frame_rate=win.getActualFrameRate(), random_seed=random_seed,
+        frame_rate=measure_frame_rate(win), random_seed=random_seed,
         stimulus_order={block: [os.path.basename(p) for p in paths] for block, paths in plan.items()},
         questionnaire_item_order={name: [i + 1 for i in order] for name, order in item_orders.items()},
         config=config_snapshot(),

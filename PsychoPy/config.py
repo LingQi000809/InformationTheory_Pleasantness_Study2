@@ -8,11 +8,11 @@ import os
 # FILES  (relative to this folder)
 # ─────────────────────────────────────────────
 
-STIMULI_DIR           = "stimuli"     # every *.wav is used, split in half across the two main blocks;
+STIMULI_DIR           = "stimuli_final"  # every *.wav is used, split across the main blocks (BLOCK_SIZES);
                                          # named <batch>_<seq>_<key>_<O|S>[_inv].wav, and two versions of
                                          # the same <batch>_<seq> never play back to back
 PRACTICE_STIMULUS     = os.path.join("stimuli_others", "practice.wav")
-VOLUME_CHECK_STIMULUS = os.path.join("stimuli_others", "C.wav")
+VOLUME_CHECK_STIMULUS = os.path.join("stimuli_others", "adjustment.wav")
 OUTPUT_DIR            = "data"
 
 # ─────────────────────────────────────────────
@@ -62,6 +62,15 @@ SKIP_KEY   = "right"
 QUIT_KEY   = "escape"              # always active: ends the session cleanly and saves everything recorded so far
 
 # ─────────────────────────────────────────────
+# EXPERIMENTER KEYS  (break screens have no Next button; only the experimenter continues)
+# ─────────────────────────────────────────────
+
+CONTINUE_KEY  = "c"    # on a break screen: start the next block
+EYE_MODEL_KEY = "e"    # on a break or "next sequence" screen: run the look-around routine
+                       # (participant follows a dot) so Pupil Capture can re-fit its 3D eye model
+EYE_MODEL_POINT_DURATION = 0.8   # seconds the dot rests at each point (routine lasts about 13 s)
+
+# ─────────────────────────────────────────────
 # STIMULUS TIMING  (must match how the .wav files were rendered)
 # ─────────────────────────────────────────────
 
@@ -73,10 +82,16 @@ COUNTDOWN_DURATION = 4.8    # tonic chord (2.4 s) + one bar of 4 clicks (2.4 s)
 # PROCEDURE
 # ─────────────────────────────────────────────
 
-BASELINE_DURATION     = 2    # seconds of the pupil baseline ("please wait" screen after the practice)
+PRACTICE_BASELINE_DURATION = 2   # seconds of the practice baseline (own recording, before the practice trial)
 TRIAL_BASELINE_DURATION = 2  # seconds of the baseline screen right before each stimulus
 INTER_TRIAL_INTERVAL  = 0.5   # seconds of blank screen after each trial
 SLIDER_SAMPLING_HZ    = 5     # continuous-rating samples per second
+BLOCK_SIZES           = (10, 9, 10, 9)   # trials per main block; must add up to the number of stimuli.
+                                         # Demographics + BMRQ follow block 2, Gold-MSI follows block 4,
+                                         # and a break screen (experimenter key) precedes blocks 2-4
+
+SLIDER_POS   = (0, 0)   # continuous slider centre (norm units); same on baseline and listening screens
+SLIDER_WIDTH = 1.1      # norm units (2.0 = full window width)
 
 CONTINUOUS_SCALE_MIN   = -100
 CONTINUOUS_SCALE_MAX   = 100
@@ -86,15 +101,28 @@ OVERALL_SCALE          = (1, 2, 3, 4, 5, 6)
 DEBUG_SLIDER = False   # True = print the continuous value every time it changes
 
 # ─────────────────────────────────────────────
-# SURVEY THEME
+# THEME  (pupillometry-safe)
+#   Every screen (questionnaires, breaks, baselines, listening) uses the same background,
+#   so the screen's mean luminance never jumps and the pupil does not re-adapt between the
+#   rating pages, the 2 s baseline and the listening screen. The background is a mid-tone,
+#   which keeps the pupil mid-range instead of near maximal dilation on a black screen in a
+#   dim booth (Laeng et al., 2016, used a uniform grey, RGB 166). Text is dark on that
+#   mid-tone, which avoids the glare of bright text on black over a 60-minute session.
+#
+#   Keep the colours, the monitor brightness and the booth lighting the same for every
+#   participant. Background relative luminance is 0.25 (a slate mid-grey).
 # ─────────────────────────────────────────────
 
-FONT            = "Arial"
-TEXT_COLOR      = "#F2F2F2"
-MUTED_COLOR     = "#9A9AA0"
-CARD_COLOR      = "#1C1C1F"
-STRIPE_COLOR    = "#242428"
-BORDER_COLOR    = "#5A5A60"
-ACCENT_COLOR    = "#3B78C2"
-DISABLED_COLOR  = "#4A4A4E"
-ERROR_COLOR     = "#E0736B"
+FONT = "Helvetica Neue"   # PsychoPy falls back to a default font (with a warning) if it is missing
+
+BACKGROUND_COLOR  = "#848A94"   # window, listening and baseline screens
+CARD_COLOR        = BACKGROUND_COLOR   # pages blend into the background, so luminance never jumps
+STRIPE_COLOR      = "#7E848E"   # alternate questionnaire rows, text fields
+TEXT_COLOR        = "#161A20"
+MUTED_COLOR       = "#2A3038"   # secondary text and slider end labels
+BORDER_COLOR      = "#464C56"   # radio rings, field borders
+SLIDER_COLOR      = "#343A44"   # continuous slider track and centre cross
+ACCENT_COLOR      = "#262D37"   # buttons, selected options, progress bar, slider knob ring
+ACCENT_TEXT_COLOR = "#F2F5F8"   # text on buttons
+DISABLED_COLOR    = "#767C86"   # disabled buttons, progress-bar track
+ERROR_COLOR       = "#6A1414"

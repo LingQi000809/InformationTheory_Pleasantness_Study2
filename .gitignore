@@ -10,3 +10,4 @@ data/
 # Remove after finalizing stimuli
 stimuli_midi/
 stimuli_wav*/
+pupil_analysis/
