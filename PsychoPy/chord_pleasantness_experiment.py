@@ -361,12 +361,12 @@ def run_session(win, pupil, logs, plan, item_orders):
         lambda: screens.run_audio_check(win, sound.Sound(config.VOLUME_CHECK_STIMULUS),
                                         content.AUDIO_CHECK_TEXT),
         *(page(title, body) for title, body in content.INSTRUCTION_PAGES),
-        eye_check,
         lambda: run_practice_baseline(win, pupil, logs),
         page("Practice", content.PRACTICE_INTRO),
         trial("practice", 0, config.PRACTICE_STIMULUS),
 
         page("Instructions", content.MAIN_TASK_INTRO),
+        eye_check,   # experimenter resets the 3D eye model here, then leaves the booth
         *block("main_1"),
         rest_break("main_2", content.BREAK_TEXTS[0]),
 

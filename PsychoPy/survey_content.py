@@ -98,7 +98,7 @@ INSTRUCTION_PAGES = [
      "**Breaks**\n\n"
 
      "\u2022  After each block, the experimenter will come in to check the headset.\n"
-     "\u2022  After this page, and again after each break, there will be a short eye tracker check. "
+     "\u2022  After the practice sequence, and again after each break, there will be a short eye tracker check. "
      "A dot will move slowly around the screen. Follow it with your eyes and keep your head still."),
 ]
 
@@ -112,7 +112,7 @@ PRE_TRIAL_TEXT = (
     "They will re-fit your headset when you are ready."
 )
 
-# Intro page of the eye tracker check (before the practice baseline and after every break)
+# Intro page of the eye tracker check (after the practice sequence and after every break)
 EYE_CHECK_TEXT = (
     "A dot will move slowly around the screen. Follow it with your eyes and keep your head still.\n\n"
     "This helps the eye tracker adjust to your eyes. It takes about 15 seconds.\n\n"
@@ -150,6 +150,7 @@ MAIN_TASK_INTRO = (
 _BREAK_WAIT = (
     "Feel free to relax and rest your eyes. Please stay seated and do not adjust the headset yourself. "
     "The experimenter will come in shortly to check it. "
+    "If no one has come in after 2 minutes, please open the door and let them know."
 )
 
 # Break pages shown before blocks 2, 3 and 4 (index 0 = after block 1)

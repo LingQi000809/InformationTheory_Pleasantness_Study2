@@ -136,7 +136,7 @@ EYE_MODEL_POINTS = [(0, 0), (-0.8, 0.75), (0, 0.75), (0.8, 0.75), (0.8, 0), (0.8
 
 def run_eye_check(win, intro_text):
     """Intro page ("Start"), then the look-around routine. Run after every 3D-model reset:
-    before the practice baseline and after each break."""
+    after the practice sequence and after each break."""
     show_text_page(win, "Eye Tracker Check", intro_text, next_label="Start")
     run_eye_model_routine(win)
 

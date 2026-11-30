@@ -3,7 +3,8 @@ Mini test: test-retest reliability, run exactly like the main experiment
 ------------------------------------------------------------------------
 Flow:
   Audio check -> Instructions -> Eye tracker check
-  -> 2 slider trials on the SAME sequence (MINI_STIMULUS) -> End
+  -> Trial 1 -> Break -> Eye tracker check -> Trial 2 -> End
+Both trials play the SAME sequence (MINI_STIMULUS).
 Each trial has its own 2 s baseline right before the audio, as in the main experiment.
 
 Every screen, the trial itself (page before the sequence, baseline, listening screen,
@@ -51,8 +52,15 @@ MINI_INSTRUCTIONS = (
     "•  Keep your gaze on the cross in the middle of the slider. "
     "Use your peripheral vision to follow the marker.\n"
     "•  Drag right for more pleasant. Drag left for less pleasant.\n"
-    "•  Keep your head still and do not touch the headset."
+    "•  Keep your head still and do not touch the headset.\n\n"
+
+    "**Break**\n\n"
+
+    "After the first sequence, the experimenter will come in to check the headset. "
+    "Then there will be a short eye tracker check."
 )
+
+MINI_BREAK_TEXT = "**Well done! Sequence 1 of 2 is complete.**\n\n" + content._BREAK_WAIT
 
 
 def run_mini_session(win, pupil, logs, stimuli):
@@ -62,12 +70,19 @@ def run_mini_session(win, pupil, logs, stimuli):
         return lambda: main_exp.run_trial(win, listening_screen, pupil, logs, "mini", num, path,
                                           f"Sequence {num} of {len(stimuli)}")
 
+    def rest_break():
+        duration = screens.show_break_page(win, MINI_BREAK_TEXT, lambda: screens.run_eye_model_routine(win))
+        logs.update_session_info(breaks=[{"before_block": "mini_trial_2", "duration": round(duration, 1)}])
+        screens.run_eye_check(win, content.EYE_CHECK_TEXT)
+
     steps = [
         lambda: screens.run_audio_check(win, sound.Sound(config.VOLUME_CHECK_STIMULUS),
                                         content.AUDIO_CHECK_TEXT),
         lambda: screens.show_text_page(win, "Instructions", MINI_INSTRUCTIONS),
         lambda: screens.run_eye_check(win, content.EYE_CHECK_TEXT),
-        *[trial(i, path) for i, path in enumerate(stimuli, start=1)],
+        trial(1, stimuli[0]),
+        rest_break,
+        trial(2, stimuli[1]),
     ]
     ui.session_progress.total = len(steps)
     for step in steps:
