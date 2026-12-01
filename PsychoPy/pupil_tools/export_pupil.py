@@ -2,9 +2,9 @@
 Export every Pupil Capture recording of one participant to CSV, without Pupil Player.
 
     python3 export_pupil.py <ID>
-    python3 export_pupil.py <ID> --raw-data /path/to/raw_data --overwrite
+    python3 export_pupil.py <ID> --collected-data /path/to/collected_data --overwrite
 
-For each recording folder under raw_data/<ID>/ (any folder holding pupil.pldata), writes
+For each recording folder under collected_data/<ID>/ (any folder holding pupil.pldata), writes
     <recording>/exports/script/pupil_positions.csv   same column names as Pupil Player's export
     <recording>/exports/script/annotations.csv       timestamp, label, duration
 and prints a one-line summary per recording: trial, share of usable samples per eye, markers.
@@ -52,12 +52,12 @@ def summary(r):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("participant", help="participant ID, the folder name inside raw_data (e.g. 001)")
-    ap.add_argument("--raw-data", default=rec.RAW_DATA, help=f"raw_data folder (default {rec.RAW_DATA})")
+    ap.add_argument("participant", help="participant ID, the folder name inside collected_data (e.g. 001)")
+    ap.add_argument("--collected-data", default=rec.COLLECTED_DATA, help=f"collected_data folder (default {rec.COLLECTED_DATA})")
     ap.add_argument("--overwrite", action="store_true", help="redo recordings that were already exported")
     a = ap.parse_args()
 
-    folder = Path(a.raw_data) / a.participant
+    folder = Path(a.collected_data) / a.participant
     if not folder.is_dir():
         sys.exit(f"Participant folder not found: {folder}")
     rec_dirs = sorted({p.parent for p in folder.rglob("pupil.pldata")})

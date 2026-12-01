@@ -8,8 +8,8 @@ These are read directly, so Pupil Player is not needed. If a folder has no pupil
 does have a Pupil Player export (exports/<NNN>/pupil_positions.csv), that is read instead.
 
 Folder layout (one folder per participant):
-    raw_data/<ID>/psychopy_data/   sub-<ID>_ses-..._trials.csv, _continuous.csv, _session.json, ...
-    raw_data/<ID>/pupil_data/      one Pupil Capture recording folder per trial
+    collected_data/<ID>/psychopy_data/   sub-<ID>_ses-..._trials.csv, _continuous.csv, _session.json, ...
+    collected_data/<ID>/pupil_data/      one Pupil Capture recording folder per trial
 """
 import csv
 import json
@@ -21,7 +21,7 @@ import msgpack
 import numpy as np
 
 STUDY_ROOT = Path(__file__).resolve().parents[2]   # .../InformationTheory_pleasantness_Study2
-RAW_DATA = STUDY_ROOT / "raw_data"
+COLLECTED_DATA = STUDY_ROOT / "collected_data"
 
 MIN_CONFIDENCE = 0.6   # Pupil Labs' usual cut-off for a usable sample
 EYE_SIDE = {0: "right", 1: "left"}   # Pupil Core: eye 0 = participant's right eye

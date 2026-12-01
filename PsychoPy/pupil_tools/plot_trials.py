@@ -3,7 +3,7 @@ Plot pupil size and slider ratings for one or more trials of one participant.
 
     python3 plot_trials.py <ID> <trial> [<trial> ...]          main-experiment session
     python3 plot_trials.py <ID> 1 2 --mini                     mini-test session
-    python3 plot_trials.py 001 5 12 --raw-data /path/to/raw_data --show
+    python3 plot_trials.py 001 5 12 --collected-data /path/to/collected_data --show
 
 One column of panels on a shared time axis: the pupil panels of all trials stacked on top,
 then the slider panels of all trials, so the same measure lines up vertically.
@@ -108,8 +108,8 @@ def shade_phases(ax, baseline_start, baseline_dur, countdown):
     ax.axvspan(0, countdown, color="#e2e8f0", alpha=0.6, lw=0)
 
 
-def plot(participant, trial_nums, mini, raw_data, out, show):
-    participant_dir = Path(raw_data) / participant
+def plot(participant, trial_nums, mini, collected_data, out, show):
+    participant_dir = Path(collected_data) / participant
     if not participant_dir.is_dir():
         sys.exit(f"Participant folder not found: {participant_dir}")
     prefix = rec.find_session(participant_dir, mini=mini)
@@ -198,16 +198,16 @@ def plot(participant, trial_nums, mini, raw_data, out, show):
 
 def main(argv=None, default_mini=False, default_trials=None, out_dir=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("participant", help="participant ID, the folder name inside raw_data (e.g. 001)")
+    ap.add_argument("participant", help="participant ID, the folder name inside collected_data (e.g. 001)")
     ap.add_argument("trials", nargs="*" if default_trials else "+", type=int, help="trial number(s)")
     ap.add_argument("--mini", action="store_true", default=default_mini, help="use the mini-test session")
-    ap.add_argument("--raw-data", default=rec.RAW_DATA, help=f"raw_data folder (default {rec.RAW_DATA})")
+    ap.add_argument("--collected-data", default=rec.COLLECTED_DATA, help=f"collected_data folder (default {rec.COLLECTED_DATA})")
     ap.add_argument("--out", help="output PNG path")
     ap.add_argument("--show", action="store_true", help="also open the figure in a window")
     a = ap.parse_args(argv)
     trials = a.trials or default_trials
     out = a.out or (Path(out_dir) / f"sub-{a.participant}_mini_test.png" if out_dir else None)
-    plot(a.participant, trials, a.mini, a.raw_data, out, a.show)
+    plot(a.participant, trials, a.mini, a.collected_data, out, a.show)
 
 
 if __name__ == "__main__":
