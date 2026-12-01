@@ -115,7 +115,7 @@ PRE_TRIAL_TEXT = (
 # Intro page of the eye tracker check (after the practice sequence and after every break)
 EYE_CHECK_TEXT = (
     "A dot will move slowly around the screen. Follow it with your eyes and keep your head still.\n\n"
-    "This helps the eye tracker adjust to your eyes. It takes about 15 seconds.\n\n"
+    "This helps the eye tracker adjust to your eyes. It takes about 17 seconds.\n\n"
     "Click \u201cStart\u201d when you are ready."
 )
 
@@ -136,8 +136,6 @@ PRACTICE_INTRO = (
     "If you have any questions about the task, you are welcome to ask the experimenter at any time."
 )
 
-# Shown during the practice baseline; deliberately reads like a loading message, not an instruction
-PRACTICE_BASELINE_MESSAGE = "Preparing the experiment, please wait..."
 
 TRIAL_BASELINE_MESSAGE = ""   # shown before each sequence
 

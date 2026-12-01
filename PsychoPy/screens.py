@@ -157,8 +157,8 @@ def run_eye_check(win, intro_text):
     run_eye_model_routine(win)
 
 
-def run_eye_model_routine(win, glide=0.5, lead_in=1.5):
-    """Participant follows a dot around the screen (about 13 s). The dot first rests at the
+def run_eye_model_routine(win, glide=0.9, lead_in=1.5):
+    """Participant follows a dot around the screen (about 17 s). The dot first rests at the
     centre for `lead_in` seconds so the participant can find it, then visits the 8 edge points
     in a random order and returns to the centre."""
     print("Look-around routine running...")

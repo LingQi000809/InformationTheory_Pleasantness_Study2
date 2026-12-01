@@ -68,7 +68,7 @@ QUIT_KEY   = "escape"              # always active: ends the session cleanly and
 BREAK_MIN_DURATION = 60   # seconds before the Next button on a break screen unlocks
 EYE_MODEL_KEY = "e"    # on a break or "next sequence" screen: run the look-around routine
                        # (participant follows a dot) so Pupil Capture can re-fit its 3D eye model
-EYE_MODEL_POINT_DURATION = 0.8   # seconds the dot rests at each point (routine lasts about 13 s)
+EYE_MODEL_POINT_DURATION = 0.8   # seconds the dot rests at each point (routine lasts about 17 s)
 
 # ─────────────────────────────────────────────
 # STIMULUS TIMING  (must match how the .wav files were rendered)
@@ -82,7 +82,6 @@ COUNTDOWN_DURATION = 4.8    # tonic chord (2.4 s) + one bar of 4 clicks (2.4 s)
 # PROCEDURE
 # ─────────────────────────────────────────────
 
-PRACTICE_BASELINE_DURATION = 2   # seconds of the practice baseline (own recording, before the practice trial)
 TRIAL_BASELINE_DURATION = 2  # seconds of the baseline screen right before each stimulus
 INTER_TRIAL_INTERVAL  = 0.5   # seconds of blank screen after each trial
 SLIDER_SAMPLING_HZ    = 5     # continuous-rating samples per second

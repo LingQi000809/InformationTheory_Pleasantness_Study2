@@ -5,9 +5,8 @@ PsychoPy experiment for in-person study of chord pleasantness ratings
 with Pupil Labs (Pupil Capture) pupillometry integration.
 
 Session flow (block sizes from config.BLOCK_SIZES, e.g. 10/9/10/9):
-  Consent -> Audio adjustment -> Instructions (2 pages) -> Eye tracker check
-  -> Practice baseline -> Practice trial
-  -> Block 1 -> Break -> Eye tracker check
+  Consent -> Audio adjustment -> Instructions (2 pages) -> Practice trial
+  -> Eye tracker check -> Block 1 -> Break -> Eye tracker check
   -> Block 2 -> Demographics -> BMRQ -> Break -> Eye tracker check
   -> Block 3 -> Break -> Eye tracker check
   -> Block 4 -> Gold-MSI
@@ -291,18 +290,6 @@ def run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path, 
     core.wait(config.INTER_TRIAL_INTERVAL)
 
 
-def run_practice_baseline(win, pupil, logs):
-    """Separate recording of the listening screen (no audio) before the practice trial."""
-    pupil.start_recording(f"sub-{logs.participant_id}_practice_baseline")
-    start_time = pupil.annotate("practice_baseline_start", duration=config.PRACTICE_BASELINE_DURATION)
-    try:
-        screens.show_baseline_screen(win, config.PRACTICE_BASELINE_DURATION,
-                                     content.PRACTICE_BASELINE_MESSAGE)
-        end_time = pupil.annotate("practice_baseline_end", duration=0)
-    finally:
-        pupil.stop_recording()
-    logs.update_session_info(practice_baseline_annotation_times={"start": start_time, "end": end_time})
-
 # ─────────────────────────────────────────────
 # SESSION
 # ─────────────────────────────────────────────
@@ -361,7 +348,6 @@ def run_session(win, pupil, logs, plan, item_orders):
         lambda: screens.run_audio_check(win, sound.Sound(config.VOLUME_CHECK_STIMULUS),
                                         content.AUDIO_CHECK_TEXT),
         *(page(title, body) for title, body in content.INSTRUCTION_PAGES),
-        lambda: run_practice_baseline(win, pupil, logs),
         page("Practice", content.PRACTICE_INTRO),
         trial("practice", 0, config.PRACTICE_STIMULUS),
 
