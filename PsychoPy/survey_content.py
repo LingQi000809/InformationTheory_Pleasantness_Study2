@@ -76,40 +76,40 @@ INSTRUCTION_PAGES = [
      "Be ready to start rating as soon as it ends.\n"
      "2.  Use the slider to continuously rate how pleasant the chords sound as they play. "
      + PLEASANT_DEFINITION.strip("*") + "\n"
-     "3.  When the music ends, answer two questions about the whole sequence.\n\n"
+     "3.  When the music ends, answer a few questions about the whole sequence.\n\n"
 
      "**Using the slider**\n\n"
 
-     "\u2022  Click on the slider and keep the mouse button pressed until the music ends.\n"
-     "\u2022  Drag right for more pleasant. Drag left for less pleasant.\n"
-     "\u2022  Try to use the full range of the slider."),
-
-    ("The Eye Tracker (2 of 2)",
-     "The headset measures the size of your pupils. "
-     "Please follow the following instructions to help with data collection.\n\n"
-
-     "**Instructions**\n\n"
-
-     "\u2022  Throughout the experiment, keep your head still and your eyes open at all times towards the screen. Do not touch the headset.\n"
-     "\u2022  While you listen and rate, keep your gaze on the cross in the middle of the slider. "
+     "1.  Click on the slider and keep the mouse button pressed until the music ends.\n"
+     "2.  Drag right for more pleasant. Drag left for less pleasant.\n"
+     "3.  Keep your gaze on the cross in the middle of the slider. "
      "You do not need to stare hard, just avoid looking around. "
-     "Use your peripheral vision to follow the marker.\n\n"
+     "Use your peripheral vision to follow the marker.\n"
+     "4.  Try to use the full range of the slider."),
+
+    ("During the Experiment (2 of 2)",
+     "**The headset**\n\n"
+
+     "The headset measures the size of your pupils. Throughout the experiment, keep your head still "
+     "and your eyes open at all times towards the screen. Do not touch the headset.\n\n"
 
      "**Breaks**\n\n"
 
-     "\u2022  After each block, the experimenter will come in to check the headset.\n"
-     "\u2022  After the practice sequence, and again after each break, there will be a short eye tracker check. "
+     "1.  You will get a short break after every block of about 10 sequences.\n"
+     "2.  If you need a rest before then, tell the experimenter before you click \u201cStart\u201d "
+     "on the next sequence. Do the same if the headset moves or you feel uncomfortable.\n"
+     "3.  After the practice sequence, and again after each break, there will be a short eye tracker check. "
      "A dot will move slowly around the screen. Follow it with your eyes and keep your head still."),
 ]
 
 # Page before every sequence (replaces the instructions that used to be on the listening screen)
 PRE_TRIAL_TEXT = (
-    "After the countdown, rate the music with the slider as it plays.\n\n"
+    "After the countdown, continuously rate how pleasant you find the chords as the music plays.\n\n"
     + PLEASANT_DEFINITION + "\n\n"
-    "Keep the mouse button pressed until the music ends. "
-    "Look at the cross in the middle of the slider.\n\n"
-    "If you need a rest now, tell the experimenter and do not press \u201cNext\u201d. "
-    "They will re-fit your headset when you are ready."
+    "Hold down the mouse button and drag the marker. Do not let go until the sequence ends. "
+    "Drag left for less pleasant and right for more pleasant.\n\n"
+    "Try to keep your eyes on the cross in the middle of the slider. "
+    "Use your peripheral vision to follow the marker."
 )
 
 # Intro page of the eye tracker check (after the practice sequence and after every break)
@@ -148,9 +148,10 @@ MAIN_TASK_INTRO = (
 
 # Shared end of every break page
 _BREAK_WAIT = (
-    "Feel free to relax and rest your eyes. Please stay seated and do not adjust the headset yourself. "
-    "The experimenter will come in shortly to check it. "
-    "If no one has come in after 2 minutes, please open the door and let them know."
+    "Take this time to relax and rest your eyes. Please stay seated and do not adjust the headset yourself.\n\n"
+    "If the headset is no longer tracking your eyes well, the experimenter will come in to adjust it. "
+    "If no one comes in, everything is working fine. "
+    "Continue whenever you are ready."
 )
 
 # Break pages shown before blocks 2, 3 and 4 (index 0 = after block 1)

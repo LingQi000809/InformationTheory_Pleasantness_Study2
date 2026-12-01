@@ -508,6 +508,7 @@ def run_page(win, widgets=(), is_complete=lambda: True, next_label="Next",
     """
     Draw a card with widgets until the participant clicks an enabled Next button.
     next_label=None hides the button, so only a key in `key_actions` can end the page.
+    next_label may also be a function returning the label, re-read every frame (break countdown).
     key_actions: {key: callback}; a callback returning True ends the page, anything else
     returns to it (e.g. after running another routine).
     Returns (page_rt, skipped): seconds from first draw to submit, and whether the
@@ -520,7 +521,8 @@ def run_page(win, widgets=(), is_complete=lambda: True, next_label="Next",
                        fillColor=config.CARD_COLOR, lineColor=None)
     progress = make_text(win, progress_text, (layout.left, layout.footer_y),
                          height=SMALL_HEIGHT, color=config.MUTED_COLOR, align="left")
-    next_button = Button(win, next_label or "")
+    label_fn = next_label if callable(next_label) else None
+    next_button = Button(win, "" if label_fn else (next_label or ""))
     next_button.visible = next_label is not None
     page_clock = core.Clock()
     win.callOnFlip(page_clock.reset)
@@ -537,6 +539,8 @@ def run_page(win, widgets=(), is_complete=lambda: True, next_label="Next",
             for widget in widgets:
                 widget.handle_click(pos)
         next_button.enabled = next_button.visible and bool(is_complete())
+        if label_fn and next_button.label.text != (label := label_fn()):
+            next_button.label.text = label
 
         card.draw()
         for stim in decorations:

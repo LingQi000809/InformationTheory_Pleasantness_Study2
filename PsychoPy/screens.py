@@ -6,6 +6,9 @@ heights, and questionnaire items are paginated by how many fit on screen.
 Questionnaire screens return ItemResponse rows ready for SessionLogs.write_responses();
 an unanswered (skipped) item has response = None, which is logged as NA.
 """
+import math
+import random
+
 from psychopy import visual, event, core
 
 import config
@@ -110,28 +113,41 @@ def show_text_page(win, title, body, next_label="Next", progress_text="", key_ac
                        progress_text=progress_text, key_actions=key_actions)
 
 
-def show_break_page(win, body, run_eye_model_routine):
+def show_break_page(win, body, run_eye_model_routine, min_duration=None):
     """
-    Break between blocks. There is no Next button: the experimenter checks the headset and
-    presses CONTINUE_KEY; EYE_MODEL_KEY runs the look-around routine and returns here.
+    Break between blocks. The Next button is greyed out and counts down ("Next in 0:42")
+    for `min_duration` seconds (default BREAK_MIN_DURATION), then unlocks. Meanwhile the experimenter watches Pupil
+    Capture outside and only comes in if the headset needs re-fitting. EYE_MODEL_KEY runs
+    the look-around routine and returns here.
     Returns the break's duration in seconds.
     """
-    print(f"\n*** BREAK: participant is waiting. After checking the headset press "
-          f"'{config.CONTINUE_KEY}' to continue ('{config.EYE_MODEL_KEY}' = look-around "
-          f"routine for re-fitting the 3D eye model). ***\n")
+    min_duration = config.BREAK_MIN_DURATION if min_duration is None else min_duration
+    print(f"\n*** BREAK: Next unlocks for the participant in {min_duration} s. "
+          f"Go in only if the tracking looks poor. '{config.EYE_MODEL_KEY}' = look-around routine. ***\n")
     stims, _ = _centered_block(win, "Break", body)
-    duration, _ = ui.run_page(win, next_label=None, decorations=stims, key_actions={
-        config.CONTINUE_KEY: lambda: True,
-        config.EYE_MODEL_KEY: run_eye_model_routine,
-    })
+    clock = core.Clock()
+    win.callOnFlip(clock.reset)
+
+    def remaining():
+        return math.ceil(max(0.0, min_duration - clock.getTime()))
+
+    def label():
+        left = remaining()
+        return f"Next in {left // 60}:{left % 60:02d}" if left else "Next"
+
+    duration, _ = ui.run_page(win, next_label=label, decorations=stims,
+                              is_complete=lambda: remaining() == 0,
+                              key_actions={config.EYE_MODEL_KEY: run_eye_model_routine})
     return duration
 
 
-# dot positions for the look-around routine (norm units): centre, the 8 points around the
-# screen edge, back to centre. Looking in many directions lets Pupil Capture's 3D eye model
+# dot positions for the look-around routine (norm units): the 4 corners and 4 edge midpoints.
+# Every run visits all 8 in a new random order, starting and ending at the centre, so the
+# path is not predictable. Looking in many directions lets Pupil Capture's 3D eye model
 # re-fit after the headset has been moved.
-EYE_MODEL_POINTS = [(0, 0), (-0.8, 0.75), (0, 0.75), (0.8, 0.75), (0.8, 0), (0.8, -0.75),
-                    (0, -0.75), (-0.8, -0.75), (-0.8, 0), (0, 0)]
+EYE_MODEL_CENTRE = (0, 0)
+EYE_MODEL_EDGE_POINTS = [(-0.8, 0.75), (0, 0.75), (0.8, 0.75), (0.8, 0), (0.8, -0.75),
+                         (0, -0.75), (-0.8, -0.75), (-0.8, 0)]
 
 
 def run_eye_check(win, intro_text):
@@ -143,7 +159,8 @@ def run_eye_check(win, intro_text):
 
 def run_eye_model_routine(win, glide=0.5, lead_in=1.5):
     """Participant follows a dot around the screen (about 13 s). The dot first rests at the
-    centre for `lead_in` seconds so the participant can find it, then visits the 8 edge points."""
+    centre for `lead_in` seconds so the participant can find it, then visits the 8 edge points
+    in a random order and returns to the centre."""
     print("Look-around routine running...")
     dot = visual.Circle(win, radius=0.012, edges=48, units="height", lineColor=None,
                         fillColor=config.TEXT_COLOR)
@@ -158,12 +175,14 @@ def run_eye_model_routine(win, glide=0.5, lead_in=1.5):
         centre.draw()
 
     clock = core.Clock()
+    points = [EYE_MODEL_CENTRE, *random.sample(EYE_MODEL_EDGE_POINTS, k=len(EYE_MODEL_EDGE_POINTS)),
+              EYE_MODEL_CENTRE]
     while clock.getTime() < lead_in:
-        show(EYE_MODEL_POINTS[0])
+        show(EYE_MODEL_CENTRE)
         win.flip()
         if ui.poll_control_keys():
             return
-    for start, end in zip(EYE_MODEL_POINTS, EYE_MODEL_POINTS[1:]):
+    for start, end in zip(points, points[1:]):
         clock.reset()
         while (t := clock.getTime()) < glide + config.EYE_MODEL_POINT_DURATION:
             f = min(t / glide, 1.0)

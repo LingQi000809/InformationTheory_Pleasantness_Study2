@@ -34,6 +34,7 @@ from pupil import PupilCapture
 # ─────────────────────────────────────────────
 MINI_STIMULUS = os.path.join("stimuli_final", "3_48_D_S.wav")   # played in every trial
 N_TRIALS = 2
+MINI_BREAK_DURATION = 30   # seconds before Next unlocks on the mid-test break
 
 MINI_INSTRUCTIONS = (
     "You will hear 2 musical sequences, each about 1.5 minutes long.\n\n"
@@ -44,20 +45,21 @@ MINI_INSTRUCTIONS = (
     "Be ready to start rating as soon as it ends.\n"
     "2.  Use the slider to continuously rate how pleasant the chords sound as they play. "
     + content.PLEASANT_DEFINITION.strip("*") + "\n"
-    "3.  When the music ends, answer two questions about the whole sequence.\n\n"
+    "3.  When the music ends, answer a few questions about the whole sequence.\n\n"
 
     "**Using the slider**\n\n"
 
-    "•  Click on the slider and keep the mouse button pressed until the music ends.\n"
-    "•  Keep your gaze on the cross in the middle of the slider. "
+    "1.  Click on the slider and keep the mouse button pressed until the music ends.\n"
+    "2.  Keep your gaze on the cross in the middle of the slider. "
     "Use your peripheral vision to follow the marker.\n"
-    "•  Drag right for more pleasant. Drag left for less pleasant.\n"
-    "•  Keep your head still and do not touch the headset.\n\n"
+    "3.  Drag right for more pleasant. Drag left for less pleasant.\n"
+    "4.  Keep your head still and do not touch the headset.\n\n"
 
     "**Break**\n\n"
 
-    "After the first sequence, the experimenter will come in to check the headset. "
-    "Then there will be a short eye tracker check."
+    "After the first sequence, there will be a short break and then a short eye tracker check. "
+    "If the headset moves or you feel uncomfortable, tell the experimenter "
+    "before you click \u201cStart\u201d on a sequence."
 )
 
 MINI_BREAK_TEXT = "**Well done! Sequence 1 of 2 is complete.**\n\n" + content._BREAK_WAIT
@@ -71,7 +73,8 @@ def run_mini_session(win, pupil, logs, stimuli):
                                           f"Sequence {num} of {len(stimuli)}")
 
     def rest_break():
-        duration = screens.show_break_page(win, MINI_BREAK_TEXT, lambda: screens.run_eye_model_routine(win))
+        duration = screens.show_break_page(win, MINI_BREAK_TEXT, lambda: screens.run_eye_model_routine(win),
+                                           min_duration=MINI_BREAK_DURATION)
         logs.update_session_info(breaks=[{"before_block": "mini_trial_2", "duration": round(duration, 1)}])
         screens.run_eye_check(win, content.EYE_CHECK_TEXT)
 
