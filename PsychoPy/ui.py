@@ -399,6 +399,11 @@ class ContinuousSlider:
         self.ticks = [visual.ShapeStim(win, vertices=rounded_rect_vertices(0.004, 0.036, 0.002),
                                        pos=h((pos[0], self.y)), units="height",
                                        fillColor=config.SLIDER_COLOR, lineColor=None)]
+        # downward triangle just above the knob, pointing at the cross so people know where to look
+        cx, cy = h((pos[0], self.y))
+        self.ticks.append(visual.ShapeStim(win, vertices=[(-0.011, 0.05), (0.011, 0.05), (0, 0.032)],
+                                           pos=(cx, cy), units="height",
+                                           fillColor=config.SLIDER_COLOR, lineColor=None))
         # small, muted end labels just beyond each end of the track
         self.labels = []
         if show_labels:

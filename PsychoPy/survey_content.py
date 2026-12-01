@@ -82,9 +82,9 @@ INSTRUCTION_PAGES = [
 
      "1.  Click on the slider and keep the mouse button pressed until the music ends.\n"
      "2.  Drag right for more pleasant. Drag left for less pleasant.\n"
-     "3.  Keep your gaze on the cross in the middle of the slider. "
+     "3.  Keep your gaze on the cross in the middle of the slider (under the small triangle). "
      "You do not need to stare hard, just avoid looking around. "
-     "Use your peripheral vision to follow the marker.\n"
+     "Use your peripheral vision to follow the slider.\n"
      "4.  Try to use the full range of the slider."),
 
     ("During the Experiment (2 of 2)",
@@ -98,25 +98,27 @@ INSTRUCTION_PAGES = [
      "1.  You will get a short break after every block of about 10 sequences.\n"
      "2.  If you need a rest before then, tell the experimenter before you click \u201cStart\u201d "
      "on the next sequence. Do the same if the headset moves or you feel uncomfortable.\n"
-     "3.  After the practice sequence, and again after each break, there will be a short eye tracker check. "
-     "A dot will move slowly around the screen. Follow it with your eyes and keep your head still."),
+     "3.  After the practice sequence and after each break, there is a short eye tracker check. "
+     "You will follow a dot with your eyes."),
 ]
 
 # Page before every sequence (replaces the instructions that used to be on the listening screen)
 PRE_TRIAL_TEXT = (
     "After the countdown, continuously rate how pleasant you find the chords as the music plays.\n\n"
     + PLEASANT_DEFINITION + "\n\n"
-    "Hold down the mouse button and drag the marker. Do not let go until the sequence ends. "
+    "Hold down the mouse button and drag the slider. Do not let go until the sequence ends. "
     "Drag left for less pleasant and right for more pleasant.\n\n"
-    "Try to keep your eyes on the cross in the middle of the slider. "
-    "Use your peripheral vision to follow the marker."
+    "Keep your eyes on the cross in the middle of the slider (under the small triangle). "
+    "Use your peripheral vision to follow the slider."
 )
 
 # Intro page of the eye tracker check (after the practice sequence and after every break)
 EYE_CHECK_TEXT = (
-    "A dot will move slowly around the screen. Follow it with your eyes and keep your head still.\n\n"
-    "This helps the eye tracker adjust to your eyes. It takes about 17 seconds.\n\n"
-    "Click \u201cStart\u201d when you are ready."
+    "**Please wait about 30 seconds while the experimenter resets the eye tracker from outside.**\n\n"
+    "Your mouse pointer may move off the screen during this time. That is normal. "
+    "Please do not touch the mouse until the button says \u201cStart\u201d.\n\n"
+    "Then a dot will move slowly around the screen for about 17 seconds. "
+    "Follow it with your eyes and keep your head still. Click \u201cStart\u201d when you are ready."
 )
 
 OVERALL_PLEASANTNESS_PROMPT = (

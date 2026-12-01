@@ -15,7 +15,7 @@ then the slider panels of all trials, so the same measure lines up vertically.
 Lines are drawn on time from audio onset; the x ticks mark the chord onsets (chord index).
 Grey shading = trial baseline, light shading = countdown.
 
-Saved to <study>/trial_plots/sub-<ID>_trials-<list>.png unless --out is given.
+Saved to collected_data/<ID>/sub-<ID>_trials-<list>.png unless --out is given.
 """
 import argparse
 import sys
@@ -184,7 +184,7 @@ def plot(participant, trial_nums, mini, collected_data, out, show):
                  f"{rec.EYE_SIDE[best]})", fontsize=12, x=0.01, ha="left")
     fig.tight_layout()
 
-    out = Path(out) if out else rec.STUDY_ROOT / "trial_plots" / \
+    out = Path(out) if out else participant_dir / \
         f"sub-{participant}_trials-{'-'.join(map(str, trial_nums))}{'_mini' if mini else ''}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=150)
@@ -196,7 +196,8 @@ def plot(participant, trial_nums, mini, collected_data, out, show):
     return out
 
 
-def main(argv=None, default_mini=False, default_trials=None, out_dir=None):
+def main(argv=None, default_mini=False, default_trials=None, out_name=None):
+    """out_name: default file name inside the participant folder, with {participant} filled in."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("participant", help="participant ID, the folder name inside collected_data (e.g. 001)")
     ap.add_argument("trials", nargs="*" if default_trials else "+", type=int, help="trial number(s)")
@@ -206,7 +207,8 @@ def main(argv=None, default_mini=False, default_trials=None, out_dir=None):
     ap.add_argument("--show", action="store_true", help="also open the figure in a window")
     a = ap.parse_args(argv)
     trials = a.trials or default_trials
-    out = a.out or (Path(out_dir) / f"sub-{a.participant}_mini_test.png" if out_dir else None)
+    out = a.out or (Path(a.collected_data) / a.participant / out_name.format(participant=a.participant)
+                    if out_name else None)
     plot(a.participant, trials, a.mini, a.collected_data, out, a.show)
 
 

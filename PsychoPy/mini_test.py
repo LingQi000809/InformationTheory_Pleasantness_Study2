@@ -50,8 +50,8 @@ MINI_INSTRUCTIONS = (
     "**Using the slider**\n\n"
 
     "1.  Click on the slider and keep the mouse button pressed until the music ends.\n"
-    "2.  Keep your gaze on the cross in the middle of the slider. "
-    "Use your peripheral vision to follow the marker.\n"
+    "2.  Keep your gaze on the cross in the middle of the slider (under the small triangle). "
+    "Use your peripheral vision to follow the slider.\n"
     "3.  Drag right for more pleasant. Drag left for less pleasant.\n"
     "4.  Keep your head still and do not touch the headset.\n\n"
 

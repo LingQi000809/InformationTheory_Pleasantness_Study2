@@ -65,7 +65,9 @@ QUIT_KEY   = "escape"              # always active: ends the session cleanly and
 # EXPERIMENTER KEYS  (break screens have no Next button; only the experimenter continues)
 # ─────────────────────────────────────────────
 
-BREAK_MIN_DURATION = 60   # seconds before the Next button on a break screen unlocks
+BREAK_MIN_DURATION = 30   # seconds before the Next button on a break screen unlocks
+EYE_CHECK_MIN_DURATION = 30   # seconds before Start unlocks on the eye tracker check page;
+                              # the experimenter resets the 3D eye model from outside meanwhile
 EYE_MODEL_KEY = "e"    # on a break or "next sequence" screen: run the look-around routine
                        # (participant follows a dot) so Pupil Capture can re-fit its 3D eye model
 EYE_MODEL_POINT_DURATION = 0.8   # seconds the dot rests at each point (routine lasts about 17 s)

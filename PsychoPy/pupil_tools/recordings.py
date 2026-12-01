@@ -7,9 +7,9 @@ A Pupil Capture recording folder holds the raw data as msgpack streams:
 These are read directly, so Pupil Player is not needed. If a folder has no pupil.pldata but
 does have a Pupil Player export (exports/<NNN>/pupil_positions.csv), that is read instead.
 
-Folder layout (one folder per participant):
-    collected_data/<ID>/psychopy_data/   sub-<ID>_ses-..._trials.csv, _continuous.csv, _session.json, ...
-    collected_data/<ID>/pupil_data/      one Pupil Capture recording folder per trial
+Folder layout (one folder per participant, filled by export_pupil.py):
+    collected_data/<ID>/sub-<ID>_ses-...      PsychoPy's _trials.csv, _continuous.csv, _session.json, ...
+    collected_data/<ID>/sub-<ID>_trial-<N>/   one Pupil Capture recording per trial
 """
 import csv
 import json

@@ -113,6 +113,22 @@ def show_text_page(win, title, body, next_label="Next", progress_text="", key_ac
                        progress_text=progress_text, key_actions=key_actions)
 
 
+def _unlock_after(win, seconds, label):
+    """(label_fn, is_complete) for a button that stays greyed out with a countdown
+    ("Next in 0:24") for `seconds`, counted from the page's first flip."""
+    clock = core.Clock()
+    win.callOnFlip(clock.reset)
+
+    def remaining():
+        return math.ceil(max(0.0, seconds - clock.getTime()))
+
+    def label_fn():
+        left = remaining()
+        return f"{label} in {left // 60}:{left % 60:02d}" if left else label
+
+    return label_fn, lambda: remaining() == 0
+
+
 def show_break_page(win, body, run_eye_model_routine, min_duration=None):
     """
     Break between blocks. The Next button is greyed out and counts down ("Next in 0:42")
@@ -125,18 +141,8 @@ def show_break_page(win, body, run_eye_model_routine, min_duration=None):
     print(f"\n*** BREAK: Next unlocks for the participant in {min_duration} s. "
           f"Go in only if the tracking looks poor. '{config.EYE_MODEL_KEY}' = look-around routine. ***\n")
     stims, _ = _centered_block(win, "Break", body)
-    clock = core.Clock()
-    win.callOnFlip(clock.reset)
-
-    def remaining():
-        return math.ceil(max(0.0, min_duration - clock.getTime()))
-
-    def label():
-        left = remaining()
-        return f"Next in {left // 60}:{left % 60:02d}" if left else "Next"
-
-    duration, _ = ui.run_page(win, next_label=label, decorations=stims,
-                              is_complete=lambda: remaining() == 0,
+    label, is_complete = _unlock_after(win, min_duration, "Next")
+    duration, _ = ui.run_page(win, next_label=label, decorations=stims, is_complete=is_complete,
                               key_actions={config.EYE_MODEL_KEY: run_eye_model_routine})
     return duration
 
@@ -151,9 +157,13 @@ EYE_MODEL_EDGE_POINTS = [(-0.8, 0.75), (0, 0.75), (0.8, 0.75), (0.8, 0), (0.8, -
 
 
 def run_eye_check(win, intro_text):
-    """Intro page ("Start"), then the look-around routine. Run after every 3D-model reset:
-    after the practice sequence and after each break."""
-    show_text_page(win, "Eye Tracker Check", intro_text, next_label="Start")
+    """Intro page, then the look-around routine. Start unlocks after EYE_CHECK_MIN_DURATION so the
+    experimenter can reset the 3D model from outside first. Runs after the practice and each break."""
+    print(f"\n*** EYE CHECK: reset the 3D model in both eye windows now. "
+          f"Start unlocks for the participant in {config.EYE_CHECK_MIN_DURATION} s. ***\n")
+    stims, _ = _centered_block(win, "Eye Tracker Check", intro_text)
+    label, is_complete = _unlock_after(win, config.EYE_CHECK_MIN_DURATION, "Start")
+    ui.run_page(win, next_label=label, decorations=stims, is_complete=is_complete)
     run_eye_model_routine(win)
 
 
