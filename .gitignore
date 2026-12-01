@@ -10,3 +10,6 @@ data/
 stimuli_midi/
 stimuli_wav*/
 collected_data/
+# figures made by PsychoPy/pupil_tools
+/trial_plots/
+/mini_test/
