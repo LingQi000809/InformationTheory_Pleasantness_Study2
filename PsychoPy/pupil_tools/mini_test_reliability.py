@@ -1,19 +1,29 @@
 """
-Mini-test reliability: Pearson r between trial 1 and trial 2 (the same sequence), per chord.
+Mini-test reliability: Pearson r between trial 1 and trial 2 (the same sequence).
+Two tables: one value per chord, and one value per 0.25 s.
 
     python3 mini_test_reliability.py              every participant with a mini test
     python3 mini_test_reliability.py 001 004      only these participants
 
-  pupil value   mean pupil change from baseline (mm, diameter minus the trial's baseline median) in
-                each chord, steadier eye, cleaned as in plot_trials.py
-  pupil trend   chord-to-chord change of that value (does the pupil go up / down at the same chords)
-  slider        mean slider value in each chord
+  pupil value   mean pupil change from baseline (mm, diameter minus the trial's baseline median),
+                steadier eye, cleaned as in plot_trials.py
+  pupil trend   direction only: in each chord window, is the pupil getting larger (+1) or smaller (-1)?
+                (sign of a straight-line fit over the window). r on these +1/-1 values is the phi
+                coefficient; the table also shows how often the two trials agree.
+  slider        slider value, as in Study 1: 5-point moving median, then the mode
+
+Per chord: each chord is summarised from 1 s after its onset to its end (REACTION_DELAY, as in
+Study 1's analysis.ipynb), allowing for the delay of the pupil response and of moving the slider.
+Per 0.25 s: the same measures on a 0.25 s grid from chord 1 to the end of the last chord
+(pupil: mean of the 50 ms bins in each step, at least half present; trend: direction from the
+previous step; slider: mean of the median-smoothed slider in each step).
 
 Per participant: r and its two-sided p (Pearson, df = chords - 2).
 Across participants: mean r (averaged via Fisher's z) and p of a one-sample t-test of the
 Fisher z values against 0 (needs at least 2 participants).
 * = p < .05. Neighbouring chords are not independent, so per-participant p values are
-somewhat optimistic, most of all for pupil value; the across-participant test does not have this problem.
+somewhat optimistic, most of all for pupil value, and far more so per 0.25 s; the
+across-participant test does not have this problem.
 """
 import argparse
 import math
@@ -25,17 +35,53 @@ import plot_trials
 import recordings as rec
 
 MIN_CHORDS = 5           # fewer paired chords than this -> NA
-MIN_PUPIL_COVERAGE = 0.5  # a chord needs pupil data for at least half its duration
+MIN_PUPIL_COVERAGE = 0.5  # a chord needs pupil data for at least half its window
+REACTION_DELAY = 1.0      # s; each chord's window starts this long after its onset (Study 1)
+MEDIAN_KERNEL = 5         # slider smoothing (Study 1: fifth-order moving median)
+TIME_STEP = 0.25          # s, grid of the time-based table
 MEASURES = ["pupil value", "pupil trend", "slider"]
 
 
-def chord_means(t, v, onsets, chord_dur, bin_s=None):
-    out = np.full(len(onsets), np.nan)
-    for k, on in enumerate(onsets):
-        inside = (t >= on) & (t < on + chord_dur) & np.isfinite(v)
-        if inside.any() and (bin_s is None or inside.sum() * bin_s >= MIN_PUPIL_COVERAGE * chord_dur):
-            out[k] = v[inside].mean()
-    return out
+def windows(t, onsets, chord_dur):
+    """Boolean mask per chord: REACTION_DELAY after onset up to the chord's end."""
+    return [(t >= on + REACTION_DELAY) & (t < on + chord_dur) for on in onsets]
+
+
+def pupil_chords(t, v, onsets, chord_dur):
+    """(value, direction) per chord window: the mean, and the sign (+1 / -1) of the slope of a
+    straight-line fit. NaN when the window has pupil data for less than MIN_PUPIL_COVERAGE."""
+    need = MIN_PUPIL_COVERAGE * (chord_dur - REACTION_DELAY)
+    value, direction = [], []
+    for w in windows(t, onsets, chord_dur):
+        w &= np.isfinite(v)
+        if w.sum() * plot_trials.BIN_S < need or w.sum() < 3:
+            value.append(np.nan)
+            direction.append(np.nan)
+            continue
+        slope = np.polyfit(t[w], v[w], 1)[0]
+        value.append(v[w].mean())
+        direction.append(np.sign(slope) if slope != 0 else np.nan)
+    return np.array(value), np.array(direction)
+
+
+def moving_median(v, k):
+    """Symmetric moving median, zero-padded at the ends like scipy.signal.medfilt (Study 1)."""
+    pad = np.pad(v, k // 2)
+    return np.array([np.median(pad[i:i + k]) for i in range(len(v))])
+
+
+def slider_chords(t, v, onsets, chord_dur):
+    """Mode of the median-smoothed slider in each chord window (Study 1)."""
+    ok = np.isfinite(v)
+    t, s = t[ok], moving_median(v[ok], MEDIAN_KERNEL)
+    out = []
+    for w in windows(t, onsets, chord_dur):
+        if not w.any():
+            out.append(np.nan)
+            continue
+        vals, counts = np.unique(s[w], return_counts=True)
+        out.append(vals[counts.argmax()])   # smallest value among ties, like pandas .mode().iloc[0]
+    return np.array(out)
 
 
 def _betainc(a, b, x):
@@ -77,18 +123,56 @@ def pearson(a, b):
     return r, t_p(t, n - 2)
 
 
+def time_grid(t, v, t0, t1, min_share=0.0, sample_step=None):
+    """Mean of v in each TIME_STEP step from t0 to t1. With sample_step, a step needs at least
+    min_share of its duration covered by samples, otherwise NaN."""
+    edges = np.arange(t0, t1 + 1e-9, TIME_STEP)
+    out = np.full(len(edges) - 1, np.nan)
+    ok = np.isfinite(v)
+    idx = np.digitize(t[ok], edges) - 1
+    vals = v[ok]
+    for k in range(len(out)):
+        x = vals[idx == k]
+        if x.size and (sample_step is None or x.size * sample_step >= min_share * TIME_STEP):
+            out[k] = x.mean()
+    return out
+
+
+def direction_and_agreement(a, b):
+    """r between two +1/-1 direction series, and the share of steps where they agree."""
+    both = np.isfinite(a) & np.isfinite(b)
+    agree = float(np.mean(a[both] == b[both])) if both.any() else float("nan")
+    return pearson(a, b), agree
+
+
 def correlations(participant_dir, trials, mini):
     data, timing, eye = plot_trials.load_trials(participant_dir, trials, mini)
     n_chords = min(int(d["row"]["n_chords"]) for d in data)
     onsets = timing["countdown"] + timing["chord_dur"] * np.arange(n_chords)
-    pupil, slider = [], []
+    t0, t1 = onsets[0], onsets[-1] + timing["chord_dur"]
+    chord = {"pupil": [], "dir": [], "slider": []}
+    time = {"pupil": [], "dir": [], "slider": []}
     for d in data:
         e = d["pupil"]["eyes"].get(eye, {"t": np.array([]), "delta": np.array([])})
-        pupil.append(chord_means(e["t"], e["delta"], onsets, timing["chord_dur"], plot_trials.BIN_S))
-        slider.append(chord_means(*d["slider"], onsets, timing["chord_dur"]))
-    return {"pupil value": pearson(*pupil),
-            "pupil trend": pearson(*(np.diff(p) for p in pupil)),
-            "slider": pearson(*slider)}
+        value, sign = pupil_chords(e["t"], e["delta"], onsets, timing["chord_dur"])
+        chord["pupil"].append(value)
+        chord["dir"].append(sign)
+        chord["slider"].append(slider_chords(*d["slider"], onsets, timing["chord_dur"]))
+
+        grid = time_grid(e["t"], e["delta"], t0, t1, MIN_PUPIL_COVERAGE, plot_trials.BIN_S)
+        step = np.r_[np.nan, np.diff(grid)]
+        time["pupil"].append(grid)
+        time["dir"].append(np.where(step == 0, np.nan, np.sign(step)))
+        st, sv = d["slider"]
+        ok = np.isfinite(sv)
+        time["slider"].append(time_grid(st[ok], moving_median(sv[ok], MEDIAN_KERNEL), t0, t1))
+
+    out = {}
+    for name, series in (("chord", chord), ("time", time)):
+        trend, agree = direction_and_agreement(*series["dir"])
+        out[name] = {"pupil value": pearson(*series["pupil"]), "pupil trend": trend,
+                     "slider": pearson(*series["slider"]), "agree": agree}
+    return out
 
 
 def group(rs):
@@ -124,20 +208,33 @@ def main():
         ps = "p = NA   " if not math.isfinite(p) else ("p < .001 " if p < .001 else f"p = {p:.3f}"[:9].ljust(9))
         return f"{r:9.2f} ({ps}){'*' if p < .05 else ' '}"
 
-    print(f"{'participant':<12}" + "".join(f"{m:>22}" for m in MEASURES))
-    results = []
+    pct = lambda x: f"{x:9.0%}" if math.isfinite(x) else f"{'NA':>9}"
+    results, skipped = [], []
     for pid in ids:
         try:
-            r = correlations(collected / pid, a.trials, mini)
+            results.append((pid, correlations(collected / pid, a.trials, mini)))
         except (FileNotFoundError, LookupError) as e:
-            print(f"{pid:<12}skipped: {e}")
-            continue
-        results.append(r)
-        print(f"{pid:<12}" + "".join(fmt(r[m]) for m in MEASURES))
-    if results:
-        print(f"{'mean':<12}" + "".join(fmt(group([r[m][0] for r in results])) for m in MEASURES))
-        print("\n* p < .05. Mean r averaged via Fisher's z; its p is a one-sample t-test of z against 0.")
+            skipped.append(f"{pid}: {e}")
+    for line in skipped:
+        print(f"skipped {line}")
+    if not results:
+        return
 
+    titles = {"chord": "PER CHORD (1 s after onset to chord end)",
+              "time": f"PER {TIME_STEP} s (chord 1 to end of last chord)"}
+    for unit in ("chord", "time"):
+        print(f"\n{titles[unit]}, trial {a.trials[0]} vs {a.trials[1]}")
+        print(f"{'participant':<12}" + "".join(f"{m:>22}" for m in MEASURES) + f"{'same dir.':>11}")
+        for pid, r in results:
+            r = r[unit]
+            print(f"{pid:<12}" + "".join(fmt(r[m]) for m in MEASURES) + "  " + pct(r["agree"]))
+        print(f"{'mean':<12}" + "".join(fmt(group([r[unit][m][0] for _, r in results])) for m in MEASURES)
+              + "  " + pct(np.nanmean([r[unit]["agree"] for _, r in results])))
+
+    print("\nr (p); * p < .05. Mean r averaged via Fisher's z; its p is a one-sample t-test of z against 0."
+          "\npupil trend = direction only (up / down). same dir. = share where the pupil moved the same"
+          "\nway in both trials (50% = chance). Per 0.25 s, per-participant p values are too small"
+          "\n(neighbouring steps are not independent); use the mean row's p.")
 
 if __name__ == "__main__":
     main()
