@@ -108,35 +108,50 @@ def shade_phases(ax, baseline_start, baseline_dur, countdown):
     ax.axvspan(0, countdown, color="#e2e8f0", alpha=0.6, lw=0)
 
 
-def plot(participant, trial_nums, mini, collected_data, out, show):
-    participant_dir = Path(collected_data) / participant
+def load_trials(participant_dir, trial_nums, mini):
+    """
+    Loads the given trials of one participant's session. Returns (data, timing, best_eye):
+    data has one dict per trial (num, row, pupil, slider, recording); timing holds countdown,
+    chord_dur and baseline_dur from the session config; best_eye is the eye with the most usable
+    samples over these trials. Raises LookupError / FileNotFoundError when something is missing.
+    """
+    participant_dir = Path(participant_dir)
     if not participant_dir.is_dir():
-        sys.exit(f"Participant folder not found: {participant_dir}")
+        raise FileNotFoundError(f"Participant folder not found: {participant_dir}")
     prefix = rec.find_session(participant_dir, mini=mini)
     info, trials, continuous = rec.load_session(prefix)
     cfg = info.get("config", {})
-    countdown = cfg.get("COUNTDOWN_DURATION", 4.8)
-    chord_dur = cfg.get("CHORD_DURATION", 2.4)
-    baseline_dur = cfg.get("TRIAL_BASELINE_DURATION", 2)
+    timing = {"countdown": cfg.get("COUNTDOWN_DURATION", 4.8), "chord_dur": cfg.get("CHORD_DURATION", 2.4),
+              "baseline_dur": cfg.get("TRIAL_BASELINE_DURATION", 2)}
     trial_rows = {r["trial_num"]: r for r in trials}
 
     recs = [rec.load_recording(p) for p in rec.find_recordings(participant_dir)]
     if not recs:
-        sys.exit(f"No Pupil Capture recordings under {participant_dir}")
+        raise FileNotFoundError(f"No Pupil Capture recordings under {participant_dir}")
 
     data = []
     for n in trial_nums:
         row = trial_rows.get(str(n))
         if row is None:
-            sys.exit(f"Trial {n} is not in {Path(prefix).name}_trials.csv")
+            raise LookupError(f"Trial {n} is not in {Path(prefix).name}_trials.csv")
         recording = find_trial_recording(recs, n, row.get("trial_start_annotation_time"))
-        data.append({"num": n, "row": row, "pupil": trial_pupil(recording, n, countdown, baseline_dur),
+        data.append({"num": n, "row": row,
+                     "pupil": trial_pupil(recording, n, timing["countdown"], timing["baseline_dur"]),
                      "slider": trial_slider(continuous, n), "recording": recording})
 
-    # the steadier eye over all plotted trials: most usable samples
+    # the steadier eye over all these trials: most usable samples
     usable = {e: np.mean([d["pupil"]["eyes"][e]["usable"] for d in data if e in d["pupil"]["eyes"]] or [0])
               for e in (0, 1)}
-    best = max(usable, key=usable.get)
+    return data, timing, max(usable, key=usable.get)
+
+
+def plot(participant, trial_nums, mini, collected_data, out, show):
+    participant_dir = Path(collected_data) / participant
+    try:
+        data, timing, best = load_trials(participant_dir, trial_nums, mini)
+    except (FileNotFoundError, LookupError) as e:
+        sys.exit(str(e))
+    countdown, chord_dur, baseline_dur = timing["countdown"], timing["chord_dur"], timing["baseline_dur"]
 
     if not show:
         matplotlib.use("Agg")
