@@ -2,7 +2,7 @@
 Mini test: test-retest reliability, run exactly like the main experiment
 ------------------------------------------------------------------------
 Flow:
-  Audio check -> Instructions -> Eye tracker check
+  Audio check -> Instructions (3 pages) -> Eye tracker check
   -> Trial 1 -> Break -> Eye tracker check -> Trial 2 -> End
 Both trials play the SAME sequence (MINI_STIMULUS).
 Each trial has its own 2 s baseline right before the audio, as in the main experiment.
@@ -36,33 +36,17 @@ MINI_STIMULUS = os.path.join("stimuli_final", "3_48_D_S.wav")   # played in ever
 N_TRIALS = 2
 MINI_BREAK_DURATION = 30   # seconds before Next unlocks on the mid-test break
 
-MINI_INSTRUCTIONS = (
-    "You will hear 2 musical sequences, each about 1.5 minutes long.\n\n"
-
-    "**Each sequence goes like this**\n\n"
-
-    "1.  First, you will hear a countdown of one chord followed by four clicks. "
-    "Be ready to start rating as soon as it ends.\n"
-    "2.  Use the slider to continuously rate how pleasant the chords sound as they play. "
-    + content.PLEASANT_DEFINITION.strip("*") + "\n"
-    "3.  When the music ends, answer a few questions about the whole sequence.\n\n"
-
-    "**Using the slider**\n\n"
-
-    "1.  Click on the slider and keep the mouse button pressed until the music ends.\n"
-    "2.  Keep your gaze on the cross in the middle of the slider (under the small triangle). "
-    "Use your peripheral vision to follow the slider.\n"
-    "3.  Drag right for more pleasant. Drag left for less pleasant.\n"
-    "4.  Keep your head still and do not touch the headset.\n\n"
-
-    "**Break**\n\n"
-
-    "After the first sequence, there will be a short break and then a short eye tracker check. "
-    "If the headset moves or you feel uncomfortable, tell the experimenter "
-    "before you click \u201cStart\u201d on a sequence."
-)
-
-MINI_BREAK_TEXT = "**Well done! Sequence 1 of 2 is complete.**\n\n" + content._BREAK_WAIT
+# Instruction page 3 for the mini test: one break instead of blocks
+MINI_DURING_PAGE = {
+    "title": content.DURING_PAGE["title"],
+    "sections": [
+        ("The headset", content.HEADSET_POINTS),
+        ("Break", ["You will have a short break after the first sequence.",
+                   "If you feel uncomfortable or need a rest, tell the experimenter "
+                   "before you click \u201cStart\u201d on a sequence."]),
+    ],
+}
+MINI_BREAK = ("Sequence 1 of 2 complete", "Well done! One more to go.")
 
 
 def run_mini_session(win, pupil, logs, stimuli):
@@ -73,16 +57,19 @@ def run_mini_session(win, pupil, logs, stimuli):
                                           f"Sequence {num} of {len(stimuli)}")
 
     def rest_break():
-        duration = screens.show_break_page(win, MINI_BREAK_TEXT, lambda: screens.run_eye_model_routine(win),
+        duration = screens.show_break_page(win, *MINI_BREAK, content.BREAK_POINTS,
+                                           lambda: screens.run_eye_model_routine(win),
                                            min_duration=MINI_BREAK_DURATION)
         logs.update_session_info(breaks=[{"before_block": "mini_trial_2", "duration": round(duration, 1)}])
-        screens.run_eye_check(win, content.EYE_CHECK_TEXT)
+        screens.run_eye_check(win, content.EYE_CHECK_STEPS)
 
     steps = [
         lambda: screens.run_audio_check(win, sound.Sound(config.VOLUME_CHECK_STIMULUS),
                                         content.AUDIO_CHECK_TEXT),
-        lambda: screens.show_text_page(win, "Instructions", MINI_INSTRUCTIONS),
-        lambda: screens.run_eye_check(win, content.EYE_CHECK_TEXT),
+        lambda: screens.show_task_page(win, content.TASK_PAGE, len(stimuli), content.PLEASANT_DEFINITION),
+        lambda: screens.show_slider_page(win, content.SLIDER_PAGE),
+        lambda: screens.show_during_page(win, MINI_DURING_PAGE),
+        lambda: screens.run_eye_check(win, content.EYE_CHECK_STEPS),
         trial(1, stimuli[0]),
         rest_break,
         trial(2, stimuli[1]),

@@ -6,8 +6,9 @@ Participant-facing text and questionnaire items.
 # CONSENT / INSTRUCTIONS 
 # ─────────────────────────────────────────────
 
-# Body text on screens is split into paragraphs at blank lines ("\n\n"); a paragraph
-# wrapped in **...** is shown in bold (only whole paragraphs can be bold).
+# Plain-text pages (consent, short intros) are split into paragraphs at blank lines ("\n\n");
+# a paragraph wrapped in **...** is shown in bold. The structured pages below (dicts and lists)
+# are laid out by their own functions in screens.py.
 
 # Wording is the IRB-approved consent text; only paragraph breaks were added
 CONSENT_TEXT = (
@@ -61,77 +62,75 @@ AUDIO_CHECK_TEXT = (
 )
 
 # Definition of "pleasant", repeated on every page that asks for a pleasantness rating
-PLEASANT_DEFINITION = "**\u201cPleasant\u201d means how much you like the sound aesthetically, not what emotion it expresses.**"
+PLEASANT_DEFINITION = "\u201cPleasant\u201d = how much you like the sound aesthetically, not the emotion it expresses."
+AROUSAL_DEFINITION = "\u201cArousal\u201d = how calm or energetic the music is, regardless of your own mood."
 
-# Two short instruction pages: (title, body). Short sentences, no colons or dashes.
-INSTRUCTION_PAGES = [
-    ("The Listening Task (1 of 2)",
-     "You will hear 38 musical sequences, each about 1.5 minutes long. "
-     "They come in 4 blocks, with a break after each block. "
-     "You will also answer a few questionnaires, once halfway through and once at the end.\n\n"
+# Instruction page 1: what happens in each sequence. {n} = number of sequences.
+TASK_PAGE = {
+    "title": "The Listening Task (1 of 3)",
+    "lead": "You will hear {n} sequences in total, ~90 seconds each.",
+    "steps_label": "For each sequence:",
+    "steps": [("Countdown", "One chord, then four clicks.\nStart rating after the clicks."),   # \n = line break
+              ("Rate pleasantness", "Move the slider continuously\nas the music plays."),
+              ("Answer", "A few questions about\nthe sequence.")],
+}
 
-     "**Each sequence goes like this**\n\n"
+# Instruction page 2: a working slider (nothing recorded) between point 1 and point 2
+SLIDER_PAGE = {
+    "title": "Using the Slider (2 of 3)",
+    "focus_label": "Focus here",
+    "point_1": "Try to use the full range of the slider throughout the experiment.",
+    "point_2": ("Keep your eyes on the center of the slider.",
+                "No need to stare hard, just avoid looking around. Follow the marker with your peripheral vision."),
+    "tip": ("Tip", "Hold the mouse button down until the music ends. Then you only drag left or right, "
+                   "without looking at the marker."),
+}
 
-     "1.  First, you will hear a countdown of one chord followed by four clicks. "
-     "Be ready to start rating as soon as it ends.\n"
-     "2.  Use the slider to continuously rate how pleasant the chords sound as they play. "
-     + PLEASANT_DEFINITION.strip("*") + "\n"
-     "3.  When the music ends, answer a few questions about the whole sequence.\n\n"
+# Instruction page 3: (heading, [points]) sections
+HEADSET_POINTS = ["Keep your head still and your eyes open at all times towards the screen.",
+                  "Do not touch the headset or make large body movements."]
+DURING_PAGE = {
+    "title": "During the Experiment (3 of 3)",
+    "sections": [
+        ("The headset", HEADSET_POINTS),
+        ("Breaks", ["You will have short breaks between blocks of about 10 sequences.",
+                    "If you feel uncomfortable or need a rest before the next break, tell the experimenter "
+                    "before you click \u201cStart\u201d on the next sequence."]),
+    ],
+}
 
-     "**Using the slider**\n\n"
+# Page before every sequence (title "Sequence N of 38" / "Practice Sequence")
+PRE_TRIAL_REMINDER = ("Reminder", ["Try to focus on the center of the slider and keep your head still.",
+                                   PLEASANT_DEFINITION])
 
-     "1.  Click on the slider and keep the mouse button pressed until the music ends.\n"
-     "2.  Drag right for more pleasant. Drag left for less pleasant.\n"
-     "3.  Keep your gaze on the cross in the middle of the slider (under the small triangle). "
-     "You do not need to stare hard, just avoid looking around. "
-     "Use your peripheral vision to follow the slider.\n"
-     "4.  Try to use the full range of the slider."),
-
-    ("During the Experiment (2 of 2)",
-     "**The headset**\n\n"
-
-     "The headset measures the size of your pupils. Throughout the experiment, keep your head still "
-     "and your eyes open at all times towards the screen. Do not touch the headset.\n\n"
-
-     "**Breaks**\n\n"
-
-     "1.  You will get a short break after every block of about 10 sequences.\n"
-     "2.  If you need a rest before then, tell the experimenter before you click \u201cStart\u201d "
-     "on the next sequence. Do the same if the headset moves or you feel uncomfortable.\n"
-     "3.  After the practice sequence and after each break, there is a short eye tracker check. "
-     "You will follow a dot with your eyes."),
+# Intro page of the eye tracker check (after the practice sequence and after every break):
+# (bold lead or None, text). "30 seconds" matches config.EYE_CHECK_MIN_DURATION.
+EYE_CHECK_STEPS = [
+    ("Wait about 30 seconds.", "The experimenter is resetting the eye tracker from outside. Do not touch the mouse."),
+    (None, "If the pointer disappears, that is normal. Once \u201cStart\u201d is enabled, "
+           "move the mouse to the right to bring it back."),
+    (None, "On the next screen, follow the dot with your eyes."),
 ]
 
-# Page before every sequence (replaces the instructions that used to be on the listening screen)
-PRE_TRIAL_TEXT = (
-    "After the countdown, continuously rate how pleasant you find the chords as the music plays.\n\n"
-    + PLEASANT_DEFINITION + "\n\n"
-    "Hold down the mouse button and drag the slider. Do not let go until the sequence ends. "
-    "Drag left for less pleasant and right for more pleasant.\n\n"
-    "Keep your eyes on the cross in the middle of the slider (under the small triangle). "
-    "Use your peripheral vision to follow the slider."
-)
-
-# Intro page of the eye tracker check (after the practice sequence and after every break)
-EYE_CHECK_TEXT = (
-    "**Please wait about 30 seconds while the experimenter resets the eye tracker from outside.**\n\n"
-    "Your mouse pointer may move off the screen during this time. That is normal. "
-    "Please do not touch the mouse until the button says \u201cStart\u201d.\n\n"
-    "Then a dot will move slowly around the screen for about 17 seconds. "
-    "Follow it with your eyes and keep your head still. Click \u201cStart\u201d when you are ready."
-)
-
-OVERALL_PLEASANTNESS_PROMPT = (
-    "How pleasant or unpleasant did you find that sequence overall?\n\n"
-    + PLEASANT_DEFINITION + "\n\n"
-    "(1 = Very unpleasant,  6 = Very pleasant)"
-)
-
-OVERALL_AROUSAL_PROMPT = (
-    "How arousing did you find that sequence overall?\n\n"
-    "**Evaluate \u201carousal\u201d as how calm or energetic you perceive the music to be, regardless of your own mood.**\n\n"
-    "(1 = Very relaxing or dull,  6 = Very exciting or tense)"
-)
+# Rating pages after each sequence
+OVERALL_PLEASANTNESS = {
+    "title": "Overall Pleasantness Rating",
+    "question": "How pleasant or unpleasant did you find that sequence overall?",
+    "definition": PLEASANT_DEFINITION,
+    "ends": ("Very unpleasant", "Very pleasant"),
+}
+OVERALL_AROUSAL = {
+    "title": "Overall Arousal Rating",
+    "question": "How arousing did you find that sequence overall?",
+    "definition": AROUSAL_DEFINITION,
+    "ends": ("Very relaxing or dull", "Very exciting or tense"),
+}
+FAMILIARITY = {
+    "title": "Familiarity",
+    "question": "Did you recognize this as a specific piece of music?",
+    "note": "Answer \"Yes\" only if you are sure. Not recognizing it is completely normal.",
+    "name_prompt": "Which piece was it? (title and/or artist)",
+}
 
 PRACTICE_INTRO = (
     "Let's start with one short practice sequence so you can get used to the task. "
@@ -146,24 +145,17 @@ MAIN_TASK_INTRO = (
     "Is anything about the task unclear? Please ask the experimenter before you click \u201cNext\u201d."
 )
 
-# Shared end of every break page
-_BREAK_WAIT = (
-    "Take this time to relax and rest your eyes. Please stay seated and do not adjust the headset yourself.\n\n"
-    "If the headset is no longer tracking your eyes well, the experimenter will come in to adjust it. "
-    "If no one comes in, everything is working fine. "
-    "Continue whenever you are ready."
-)
-
-# Break pages shown before blocks 2, 3 and 4 (index 0 = after block 1)
-BREAK_TEXTS = [
-    "**Well done! Block 1 of 4 is complete.**\n\n"
-    "You are already a quarter of the way through.\n\n" + _BREAK_WAIT,
-
-    "**Thank you! You are halfway through the listening task.**\n\n"
-    "Only two blocks to go.\n\n" + _BREAK_WAIT,
-
-    "**Great work! 3 of 4 blocks are done.**\n\n"
-    "Just one more block to go.\n\n" + _BREAK_WAIT,
+# Break pages: (title, line under it); the same numbered points on every break
+BREAK_POINTS = [
+    "Relax and rest your eyes. Stay seated and do not adjust the headset yourself.",
+    "If the headset needs adjusting, the experimenter will come in. If no one comes in, "
+    "press \u201cNext\u201d whenever you are ready.",
+    "If you need to leave the room, open the door and let the experimenter know. They are right outside.",
+]
+BREAKS = [   # before blocks 2, 3 and 4 (index 0 = after block 1)
+    ("Block 1 of 4 complete", "Well done! You are a quarter of the way through."),
+    ("Block 2 of 4 complete", "Thank you! You are halfway through. Only two blocks to go."),
+    ("Block 3 of 4 complete", "Great work! Just one more block to go."),
 ]
 
 FIRST_HALF_DONE = (

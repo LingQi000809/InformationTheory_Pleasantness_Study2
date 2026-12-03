@@ -17,8 +17,11 @@ from data_logging import ItemResponse
 
 ROW_PADDING   = 0.03    # vertical padding inside a matrix row
 SECTION_GAP   = 0.03
-READING_WIDTH = 0.9     # max line width on text-only pages (height units)
-PROMPT_WIDTH  = 0.8     # column for rating prompts; matches the RatingSlider width
+READING_WIDTH = 1.0     # max line width on text pages (height units; about 62% of a 16:10 screen)
+PROMPT_WIDTH  = 1.0     # column for rating prompts
+WIDE_WIDTH    = 1.12    # one-line definitions and the reminder box may use a little more
+ITEM_GAP      = 0.018   # between numbered points
+BOX_PAD       = 0.034   # padding inside shaded boxes
 
 
 def _choice_response(item_id, item_text, options, index, page_rt):
@@ -70,6 +73,83 @@ def _paginate(heights, available):
 
 def _page_label(page, n_pages):
     return f"Page {page + 1} of {n_pages}" if n_pages > 1 else ""
+
+# ─────────────────────────────────────────────
+# COLUMN LAYOUT  (structured instruction pages)
+# ─────────────────────────────────────────────
+
+class _Column:
+    """
+    Builds a page top-down in a centred column `width` wide, starting at y = 0; centre() then
+    moves the whole group to the middle of the card. Every add_* method returns nothing and
+    advances self.y (the next element's top edge).
+    """
+
+    def __init__(self, win, width=READING_WIDTH):
+        self.win, self.width = win, min(width, ui.layout_for(win).width)
+        self.left = -self.width / 2
+        self.stims, self.y = [], 0.0
+
+    def text(self, s, x=None, width=None, align="left", height=ui.BODY_HEIGHT, advance=True, **kwargs):
+        """One wrapped paragraph with its top edge at self.y; returns the stim."""
+        x = (0 if align == "center" else self.left) if x is None else x
+        stim = ui.make_text(self.win, s, (x, self.y), height=height, align=align, anchorVert="top",
+                            wrap=width or self.width, line_spacing=ui.LINE_SPACING, **kwargs)
+        self.stims.append(stim)
+        if advance:
+            self.y -= ui.text_height(stim)
+        return stim
+
+    def gap(self, h):
+        self.y -= h
+
+    def title(self, s):
+        self.text(s, align="center", height=ui.TITLE_HEIGHT, bold=True)
+        self.gap(SECTION_GAP)
+
+    def lead_space(self, height=ui.BODY_HEIGHT):
+        """Extra line spacing that sits above the first line of a wrapped paragraph."""
+        spaced = ui.text_height(ui.make_text(self.win, "Ag", (0, 0), height=height, line_spacing=ui.LINE_SPACING))
+        return spaced - ui.text_height(ui.make_text(self.win, "Ag", (0, 0), height=height))
+
+    def line_centre(self, height=ui.BODY_HEIGHT):
+        """y of the visual middle (x-height) of the first text line starting at self.y."""
+        natural = ui.text_height(ui.make_text(self.win, "Ag", (0, 0), height=height))
+        return self.y - self.lead_space(height) - natural * 0.56 - 0.005
+
+    def numbered(self, items, left=None, width=None, start=1):
+        """Numbered points: items are text or (bold lead or None, text) pairs."""
+        left = self.left if left is None else left
+        width = self.width if width is None else width
+        indent = ui.BADGE_RADIUS * 2 + 0.016
+        for k, item in enumerate(items):
+            lead, body = item if isinstance(item, tuple) else (None, item)
+            self.stims += ui.number_badge(self.win, start + k, (left + ui.BADGE_RADIUS, self.line_centre()))
+            if lead:
+                self.text(lead, x=left + indent, width=width - indent, bold=True)
+            if body:
+                self.text(body, x=left + indent, width=width - indent)
+            self.gap(ITEM_GAP)
+        self.gap(-ITEM_GAP)
+
+    def boxed(self, build, left=None, width=None, pad=BOX_PAD):
+        """Runs build(left, width) for content inside a panel; the panel is drawn behind it."""
+        left = self.left if left is None else left
+        width = self.width if width is None else width
+        top, first = self.y, len(self.stims)
+        self.gap(pad - self.lead_space() - 0.006)   # equal visible padding above and below the text
+        build(left + pad, width - 2 * pad)
+        self.gap(pad)
+        self.stims.insert(first, ui.panel(self.win, left, top, width, top - self.y))
+
+    def centre(self, below=0.0, top=None):
+        """Centres the group (plus `below` reserved underneath) between the title area and the footer."""
+        layout = ui.layout_for(self.win)
+        top = layout.title_y + ui.TITLE_HEIGHT / 2 if top is None else top
+        shift = min((top + layout.bottom - self.y + below) / 2, top)
+        ui.shift_y(self.stims, shift)
+        return self.y + shift
+
 
 # ─────────────────────────────────────────────
 # GENERAL PAGES
@@ -129,7 +209,7 @@ def _unlock_after(win, seconds, label):
     return label_fn, lambda: remaining() == 0
 
 
-def show_break_page(win, body, run_eye_model_routine, min_duration=None):
+def show_break_page(win, title, line, points, run_eye_model_routine, min_duration=None):
     """
     Break between blocks. The Next button is greyed out and counts down ("Next in 0:42")
     for `min_duration` seconds (default BREAK_MIN_DURATION), then unlocks. Meanwhile the experimenter watches Pupil
@@ -140,7 +220,13 @@ def show_break_page(win, body, run_eye_model_routine, min_duration=None):
     min_duration = config.BREAK_MIN_DURATION if min_duration is None else min_duration
     print(f"\n*** BREAK: Next unlocks for the participant in {min_duration} s. "
           f"Go in only if the tracking looks poor. '{config.EYE_MODEL_KEY}' = look-around routine. ***\n")
-    stims, _ = _centered_block(win, "Break", body)
+    col = _Column(win)
+    col.title(title)
+    col.text(line, align="center")
+    col.gap(SECTION_GAP)
+    col.boxed(lambda left, width: col.numbered(points, left, width))
+    col.centre()
+    stims = col.stims
     label, is_complete = _unlock_after(win, min_duration, "Next")
     duration, _ = ui.run_page(win, next_label=label, decorations=stims, is_complete=is_complete,
                               key_actions={config.EYE_MODEL_KEY: run_eye_model_routine})
@@ -156,12 +242,16 @@ EYE_MODEL_EDGE_POINTS = [(-0.8, 0.75), (0, 0.75), (0.8, 0.75), (0.8, 0), (0.8, -
                          (0, -0.75), (-0.8, -0.75), (-0.8, 0)]
 
 
-def run_eye_check(win, intro_text):
+def run_eye_check(win, steps):
     """Intro page, then the look-around routine. Start unlocks after EYE_CHECK_MIN_DURATION so the
     experimenter can reset the 3D model from outside first. Runs after the practice and each break."""
     print(f"\n*** EYE CHECK: reset the 3D model in both eye windows now. "
           f"Start unlocks for the participant in {config.EYE_CHECK_MIN_DURATION} s. ***\n")
-    stims, _ = _centered_block(win, "Eye Tracker Check", intro_text)
+    col = _Column(win)
+    col.title("Eye Tracker Check")
+    col.numbered(steps)
+    col.centre()
+    stims = col.stims
     label, is_complete = _unlock_after(win, config.EYE_CHECK_MIN_DURATION, "Start")
     ui.run_page(win, next_label=label, decorations=stims, is_complete=is_complete)
     run_eye_model_routine(win)
@@ -202,6 +292,98 @@ def run_eye_model_routine(win, glide=0.9, lead_in=1.5):
             if ui.poll_control_keys():
                 return
     print("Look-around routine done.")
+
+
+def show_task_page(win, page, n_sequences, definition):
+    """Instruction page 1: lead line, three step boxes joined by arrows, the pleasantness definition."""
+    col = _Column(win)
+    col.title(page["title"])
+    col.text(page["lead"].format(n=n_sequences), align="center")
+    col.gap(SECTION_GAP)
+
+    width = min(1.28, ui.layout_for(win).width)
+    left, arrow_w, pad = -width / 2, 0.045, 0.026
+    box_w = (width - 2 * arrow_w) / 3
+    col.text(page["steps_label"], x=left, width=width)
+    col.gap(0.012)
+    top, indent = col.y, ui.BADGE_RADIUS * 2 + 0.012
+    bottoms, first = [], len(col.stims)
+    for k, (name, desc) in enumerate(page["steps"]):
+        x = left + k * (box_w + arrow_w) + pad
+        col.y = top - pad + col.lead_space()
+        col.stims += ui.number_badge(win, k + 1, (x + ui.BADGE_RADIUS, col.line_centre()))
+        col.text(name, x=x + indent, width=box_w - 2 * pad - indent, bold=True)
+        col.gap(0.006)
+        col.text(desc, x=x + indent, width=box_w - 2 * pad - indent, height=ui.SMALL_HEIGHT)
+        bottoms.append(col.y - pad)
+    col.y = min(bottoms)
+    for k in range(3):   # equal-height boxes behind the text, arrows between them
+        col.stims.insert(first, ui.panel(win, left + k * (box_w + arrow_w), top, box_w, top - col.y))
+        if k:   # small right-pointing triangle between boxes
+            x, y, a = left + k * (box_w + arrow_w) - arrow_w / 2, (top + col.y) / 2, 0.009
+            col.stims.append(visual.ShapeStim(win, vertices=[(-a * 0.8, a), (-a * 0.8, -a), (a * 0.8, 0)],
+                                              pos=(x, y), units="height", lineColor=None,
+                                              fillColor=config.SLIDER_COLOR))
+    col.gap(SECTION_GAP)
+    col.text(definition, align="center", width=width, bold=True)
+    col.centre()
+    return ui.run_page(win, decorations=col.stims)
+
+
+def show_slider_page(win, page):
+    """Instruction page 2: point 1 above a working slider (at the listening screen's position,
+    nothing recorded), point 2 and the tip below it."""
+    width = min(1.18, ui.layout_for(win).width)
+    col = _Column(win, width)
+    col.y = 0.31
+    col.text(page["title"], align="center", height=ui.TITLE_HEIGHT, bold=True)
+    col.y = 0.19
+    col.numbered([(page["point_1"], None)])
+    col.y = -0.10
+    lead, body = page["point_2"]
+    col.numbered([(lead, body)], start=2)
+    indent = ui.BADGE_RADIUS * 2 + 0.016
+    col.gap(0.016)
+    tip_head, tip_text = page["tip"]
+
+    def tip(left, w):
+        col.text(tip_head, x=left, width=w, bold=True)
+        col.text(tip_text, x=left, width=w)
+    col.boxed(tip, left=col.left + indent, width=width - indent, pad=0.018)
+    slider = ui.TrySlider(win, focus_label=page["focus_label"])
+    return ui.run_page(win, [slider], decorations=col.stims)
+
+
+def show_during_page(win, page):
+    """Instruction page 3: headed sections of numbered points, a thin rule between them."""
+    col = _Column(win)
+    col.title(page["title"])
+    for k, (heading, points) in enumerate(page["sections"]):
+        if k:
+            col.gap(SECTION_GAP * 0.8)
+            col.stims.append(visual.Rect(win, width=col.width, height=0.002, units="height",
+                                         pos=(0, col.y), fillColor=config.DISABLED_COLOR, lineColor=None))
+            col.gap(SECTION_GAP * 0.8)
+        col.text(heading, bold=True, height=ui.BODY_HEIGHT * 1.12)
+        col.gap(0.012)
+        col.numbered(points)
+    col.centre()
+    return ui.run_page(win, decorations=col.stims)
+
+
+def show_pre_trial_page(win, title, reminder, key_actions=None):
+    """Page before every sequence: title and a short reminder box. Returns (wait, skipped)."""
+    heading, points = reminder
+    col = _Column(win, WIDE_WIDTH)
+    col.title(title)
+
+    def box(left, width):
+        col.text(heading, x=left, width=width, bold=True, height=ui.BODY_HEIGHT * 1.12)
+        col.gap(0.012)
+        col.numbered(points, left, width)
+    col.boxed(box)
+    col.centre()
+    return ui.run_page(win, next_label="Start", decorations=col.stims, key_actions=key_actions)
 
 
 def run_consent(win, consent_text, agreement_text):
@@ -391,42 +573,54 @@ class ListeningScreen:
         return self.slider.getRating()
 
 
-def run_overall_rating(win, prompt_text):
-    """1-6 rating; Submit stays disabled until a value is chosen. Returns (rating, rt)."""
-    rating = ui.RatingSlider(win, config.OVERALL_SCALE, pos=(0, -0.05))
-    prompt, bottom = ui.stack_paragraphs(
-        lambda p, y, bold: ui.make_text(win, p, (-PROMPT_WIDTH / 2, y), align="left",
-                                        anchorVert="top", wrap=PROMPT_WIDTH, bold=bold,
-                                        line_spacing=ui.LINE_SPACING),
-        prompt_text, 0, ui.PARAGRAPH_GAP)
-    ui.shift_y(prompt, 0.05 - bottom)   # prompt block ends just above the rating scale
+def run_overall_rating(win, spec):
+    """Title, question, definition, then the 1-6 rating with end labels under 1 and 6.
+    Submit stays disabled until a value is chosen. Returns (rating, rt)."""
+    col = _Column(win, PROMPT_WIDTH)
+    col.title(spec["title"])
+    col.text(spec["question"])
+    col.gap(ui.PARAGRAPH_GAP)
+    col.text(spec["definition"], bold=True)
+    col.gap(0.05)
+    scale_w = 0.72
+    scale_y = col.y - 0.011
+    col.y = scale_y - 0.052     # below the tick numbers
+    for x, end in zip((-scale_w / 2, scale_w / 2), spec["ends"]):
+        col.text(end, x=x, width=0.4, align="center", advance=False)
+    col.gap(ui.BODY_HEIGHT * 1.4)
+    scale_y += col.centre() - col.y   # the rating slider is not in col.stims; move it the same way
+    rating = ui.RatingSlider(win, config.OVERALL_SCALE, pos=(0, scale_y), width=scale_w)
     page_rt, _ = ui.run_page(win, [rating], lambda: rating.value is not None,
-                             next_label="Submit", decorations=prompt)
+                             next_label="Submit", decorations=col.stims)
     return rating.value, page_rt
 
 
-def run_familiarity(win):
+def run_familiarity(win, spec):
     """Familiarity check (exclusion criterion). Returns (recognized "yes"/"no", song name)."""
-    left = -PROMPT_WIDTH / 2
-    name_entry = ui.TextEntry(win, pos=(0, -0.12), width=PROMPT_WIDTH)
+    col = _Column(win, PROMPT_WIDTH)
+    col.title(spec["title"])
+    col.text(spec["question"])
+    col.gap(0.012)
+    col.text(spec["note"], color=config.MUTED_COLOR)
+    col.gap(0.045)
+    radio_y = col.y - ui.RADIO_RADIUS
+    col.gap(ui.RADIO_RADIUS * 2 + 0.06)
+    name_prompt = col.text(spec["name_prompt"])
+    col.gap(0.045)
+    entry_y = col.y
+    col.gap(0.05)
+    shift = col.centre() - col.y
+    left = col.left
+
+    name_entry = ui.TextEntry(win, pos=(0, entry_y + shift), width=col.width)
     radio_x = left + ui.RADIO_RADIUS
-    choice = ui.RadioGroup(win, [(radio_x, 0.1), (radio_x + 0.2, 0.1)], labels=["Yes", "No"],
-                           label_offset=(0.03, 0), label_align="left", label_wrap=0.2,
-                           hit_half_size=(0.1, 0.03),
+    choice = ui.RadioGroup(win, [(radio_x, radio_y + shift), (radio_x + 0.2, radio_y + shift)],
+                           labels=["Yes", "No"], label_offset=(0.03, 0), label_align="left",
+                           label_wrap=0.2, hit_half_size=(0.1, 0.03), label_height=ui.BODY_HEIGHT,
                            on_change=lambda i: name_entry.focus(i == 0))
     recognized_yes = lambda: choice.value == 0
-
-    def text(s, y, **kwargs):
-        return ui.make_text(win, s, (left, y), align="left", wrap=PROMPT_WIDTH,
-                            line_spacing=ui.LINE_SPACING, **kwargs)
-
-    decorations = [
-        text("Did you recognize this as a specific piece of music?", 0.3),
-        text("Answer \"Yes\" only if you are sure. Not recognizing it is completely normal.",
-             0.24, height=ui.SMALL_HEIGHT, color=config.MUTED_COLOR),
-        ui.Conditional(text("Which piece was it? (title and/or artist)", -0.05),
-                       recognized_yes),
-    ]
+    col.stims.remove(name_prompt)
+    decorations = col.stims + [ui.Conditional(name_prompt, recognized_yes)]
     # "Yes" needs a non-empty answer before Submit is enabled
     is_complete = lambda: choice.value is not None and (not recognized_yes() or name_entry.value.strip())
     ui.run_page(win, [choice, ui.Conditional(name_entry, recognized_yes)],

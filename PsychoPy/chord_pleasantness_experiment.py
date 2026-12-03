@@ -5,7 +5,7 @@ PsychoPy experiment for in-person study of chord pleasantness ratings
 with Pupil Labs (Pupil Capture) pupillometry integration.
 
 Session flow (block sizes from config.BLOCK_SIZES, e.g. 10/9/10/9):
-  Consent -> Audio adjustment -> Instructions (2 pages) -> Practice trial
+  Consent -> Audio adjustment -> Instructions (3 pages) -> Practice trial
   -> Eye tracker check -> Block 1 -> Break -> Eye tracker check
   -> Block 2 -> Demographics -> BMRQ -> Break -> Eye tracker check
   -> Block 3 -> Break -> Eye tracker check
@@ -232,8 +232,8 @@ def play_with_continuous_rating(win, listening_screen, pupil, audio, trial_num, 
 def run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path, progress_label):
     stimulus_file = os.path.basename(audio_path)
     # reminder page; the participant can rest here, so its duration is logged
-    pre_trial_wait, _ = screens.show_text_page(
-        win, progress_label, content.PRE_TRIAL_TEXT, next_label="Start",
+    pre_trial_wait, _ = screens.show_pre_trial_page(
+        win, progress_label, content.PRE_TRIAL_REMINDER,
         key_actions={config.EYE_MODEL_KEY: lambda: screens.run_eye_model_routine(win)})
     # straight after Start: the static listening screen, which stays up while the audio loads and
     # the recording starts (~1.5 s), through the baseline, until audio onset; nothing visibly changes
@@ -268,9 +268,9 @@ def run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path, 
     win.flip()
     core.wait(0.5)
 
-    overall_pleasantness, pleasantness_rt = screens.run_overall_rating(win, content.OVERALL_PLEASANTNESS_PROMPT)
-    overall_arousal, arousal_rt = screens.run_overall_rating(win, content.OVERALL_AROUSAL_PROMPT)
-    recognized_song, recognized_song_name = screens.run_familiarity(win)
+    overall_pleasantness, pleasantness_rt = screens.run_overall_rating(win, content.OVERALL_PLEASANTNESS)
+    overall_arousal, arousal_rt = screens.run_overall_rating(win, content.OVERALL_AROUSAL)
+    recognized_song, recognized_song_name = screens.run_familiarity(win, content.FAMILIARITY)
 
     logs.trials.write_row({
         "block": block, "trial_num": trial_num, "stimulus_file": stimulus_file,
@@ -322,10 +322,12 @@ def run_session(win, pupil, logs, plan, item_orders):
         label = "Practice Sequence" if trial_num == 0 else f"Sequence {trial_num} of {n_main}"
         return lambda: run_trial(win, listening_screen, pupil, logs, block, trial_num, audio_path, label)
 
-    def rest_break(before_block, text):
+    def rest_break(before_block, index):
         def run():
             started = datetime.now()
-            duration = screens.show_break_page(win, text, lambda: screens.run_eye_model_routine(win))
+            title, line = content.BREAKS[index]
+            duration = screens.show_break_page(win, title, line, content.BREAK_POINTS,
+                                               lambda: screens.run_eye_model_routine(win))
             break_log.append({"before_block": before_block,
                               "start_wallclock": started.isoformat(timespec="seconds"),
                               "duration": round(duration, 1)})
@@ -334,7 +336,7 @@ def run_session(win, pupil, logs, plan, item_orders):
         return run
 
     def eye_check():
-        screens.run_eye_check(win, content.EYE_CHECK_TEXT)
+        screens.run_eye_check(win, content.EYE_CHECK_STEPS)
 
     def block(name):
         return [trial(name, next(trial_nums), path) for path in plan[name]]
@@ -347,14 +349,16 @@ def run_session(win, pupil, logs, plan, item_orders):
         consent,
         lambda: screens.run_audio_check(win, sound.Sound(config.VOLUME_CHECK_STIMULUS),
                                         content.AUDIO_CHECK_TEXT),
-        *(page(title, body) for title, body in content.INSTRUCTION_PAGES),
+        lambda: screens.show_task_page(win, content.TASK_PAGE, n_main, content.PLEASANT_DEFINITION),
+        lambda: screens.show_slider_page(win, content.SLIDER_PAGE),
+        lambda: screens.show_during_page(win, content.DURING_PAGE),
         page("Practice", content.PRACTICE_INTRO),
         trial("practice", 0, config.PRACTICE_STIMULUS),
 
         page("Instructions", content.MAIN_TASK_INTRO),
         eye_check,   # experimenter resets the 3D eye model here, then leaves the booth
         *block("main_1"),
-        rest_break("main_2", content.BREAK_TEXTS[0]),
+        rest_break("main_2", 0),
 
         *block("main_2"),
         page(None, content.FIRST_HALF_DONE),
@@ -362,10 +366,10 @@ def run_session(win, pupil, logs, plan, item_orders):
         questionnaire("bmrq", lambda: screens.run_matrix_questionnaire(
             win, "bmrq", None, content.MATRIX_INSTRUCTION,
             content.BMRQ_ITEMS, content.BMRQ_SCALE, order=item_orders["bmrq"])),
-        rest_break("main_3", content.BREAK_TEXTS[1]),
+        rest_break("main_3", 1),
 
         *block("main_3"),
-        rest_break("main_4", content.BREAK_TEXTS[2]),
+        rest_break("main_4", 2),
 
         *block("main_4"),
         page(None, content.FINAL_QUESTIONNAIRE_INTRO),

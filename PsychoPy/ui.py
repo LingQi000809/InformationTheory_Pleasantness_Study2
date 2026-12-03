@@ -9,12 +9,13 @@ from psychopy import visual, event, core
 
 import config
 
-TITLE_HEIGHT    = 0.03
-BODY_HEIGHT     = 0.022
-SMALL_HEIGHT    = 0.017
+TITLE_HEIGHT    = 0.036
+BODY_HEIGHT     = 0.024
+SMALL_HEIGHT    = 0.02
 PARAGRAPH_GAP   = 1.0 * BODY_HEIGHT   # space between blank-line-separated paragraphs
 LINE_SPACING    = 1.35                # line height of wrapped body text, x the font's natural one
-RADIO_RADIUS    = 0.012
+RADIO_RADIUS    = 0.013
+BADGE_RADIUS    = 0.0175  # numbered circles on instruction pages
 MAX_CARD_WIDTH  = 1.5     # caps line length on very wide screens
 
 
@@ -165,6 +166,24 @@ def _hit(pos, center, half_size):
 # WIDGETS  (each implements draw() and handle_click(pos))
 # ─────────────────────────────────────────────
 
+def number_badge(win, number, pos):
+    """Filled circle with a number in it (numbered points on instruction pages)."""
+    circle = visual.Circle(win, radius=BADGE_RADIUS, edges=48, pos=pos, units="height",
+                           lineColor=None, fillColor=config.ACCENT_COLOR)
+    label = visual.TextStim(win, text=str(number), pos=(pos[0], pos[1] - BADGE_RADIUS * 0.03),
+                            height=BADGE_RADIUS * 1.15, units="height",
+                            color=config.ACCENT_TEXT_COLOR, font=config.FONT, bold=True)
+    return [circle, label]
+
+
+def panel(win, left, top, width, height):
+    """Rounded box behind grouped text. Filled with STRIPE_COLOR, a shade close to the
+    background, so the page's luminance barely changes."""
+    return visual.ShapeStim(win, vertices=rounded_rect_vertices(width, height, 0.016),
+                            pos=(left + width / 2, top - height / 2), units="height",
+                            fillColor=config.STRIPE_COLOR, lineColor=None)
+
+
 class Button:
 
     def __init__(self, win, text, pos=None, size=(0.16, 0.055)):
@@ -207,7 +226,7 @@ class RadioGroup:
 
     def __init__(self, win, positions, labels=None, label_offset=(0, -0.035),
                  label_align="center", label_wrap=0.12, hit_half_size=(0.03, 0.03),
-                 on_change=None):
+                 on_change=None, label_height=SMALL_HEIGHT):
         self.positions, self.hit_half_size = positions, hit_half_size
         self.on_change = on_change
         self.value = None
@@ -218,7 +237,7 @@ class RadioGroup:
         self.dot = visual.Circle(win, radius=RADIO_RADIUS * 0.55, edges=48, units="height",
                                  lineColor=None, fillColor=config.ACCENT_COLOR)
         self.labels = [make_text(win, label, (p[0] + label_offset[0], p[1] + label_offset[1]),
-                                 height=SMALL_HEIGHT, wrap=label_wrap, align=label_align)
+                                 height=label_height, wrap=label_wrap, align=label_align)
                        for p, label in zip(positions, labels or [])]
 
     @classmethod
@@ -276,9 +295,9 @@ class TextEntry:
 class RatingSlider:
     """Discrete rating scale (PsychoPy Slider); `value` is the chosen tick or None."""
 
-    def __init__(self, win, ticks, pos=(0, 0), width=0.8):
+    def __init__(self, win, ticks, pos=(0, 0), width=0.8, tick_height=0.022):
         self.slider = visual.Slider(win, ticks=ticks, labels=[str(t) for t in ticks],
-                                    startValue=None, pos=pos, size=(width, 0.045),
+                                    startValue=None, pos=pos, size=(width, tick_height),
                                     units="height", style="rating", granularity=1,
                                     color=config.TEXT_COLOR, fillColor=config.ACCENT_COLOR,
                                     borderColor=config.BORDER_COLOR, labelColor=config.TEXT_COLOR,
@@ -382,7 +401,7 @@ class ContinuousSlider:
     def __init__(self, win, mouse, pos=config.SLIDER_POS, width=config.SLIDER_WIDTH,
                  vmin=config.CONTINUOUS_SCALE_MIN, vmax=config.CONTINUOUS_SCALE_MAX,
                  start=config.CONTINUOUS_SCALE_START, click_height=0.25,
-                 show_labels=True, show_marker=True):
+                 show_labels=True, show_marker=True, focus_label=None):
         self.win, self.mouse = win, mouse
         self.vmin, self.vmax, self.start = vmin, vmax, start
         self.width, self.y = width, pos[1]
@@ -415,6 +434,10 @@ class ContinuousSlider:
                                                    units="height", color=config.MUTED_COLOR,
                                                    font=config.FONT, alignText=side,
                                                    anchorHoriz=side, wrapWidth=0.2))
+        if focus_label:   # e.g. "Focus here" above the triangle (instruction page only)
+            self.labels.append(visual.TextStim(win, text=focus_label, pos=(cx, cy + 0.09), height=BODY_HEIGHT,
+                                               units="height", color=config.TEXT_COLOR, font=config.FONT,
+                                               bold=True))
         self.show_marker = show_marker
         # dark rounded bar, taller than the track (dark, so it adds no bright spot)
         self.marker = visual.ShapeStim(win, vertices=rounded_rect_vertices(0.024, 0.05, 0.005),
@@ -470,6 +493,20 @@ class ContinuousSlider:
             t.draw()
         for l in self.labels:
             l.draw()
+
+
+class TrySlider:
+    """A ContinuousSlider participants can move on an instruction page; nothing is recorded."""
+
+    def __init__(self, win, **kwargs):
+        self.slider = ContinuousSlider(win, event.Mouse(win=win), **kwargs)
+
+    def handle_click(self, pos):
+        pass   # the slider reads the mouse itself in update()
+
+    def draw(self):
+        self.slider.update()
+        self.slider.draw()
 
 
 # ─────────────────────────────────────────────
