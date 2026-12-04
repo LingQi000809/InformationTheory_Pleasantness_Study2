@@ -22,7 +22,7 @@ CONSENT_TEXT = (
     "explanations on how to make these ratings on the next page.\n\n"
 
     "You can earn 1.5 SONA credit upon completing this study. The study will take approximately "
-    "60 minutes in total.\n\n"
+    "90 minutes in total.\n\n"
 
     "The purpose of this study is to explore how people experience pleasantness when listening to "
     "different chord progressions. Your ratings in this study will be completely anonymized, so "

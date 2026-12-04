@@ -36,7 +36,7 @@ import recordings as rec
 
 MIN_CHORDS = 5           # fewer paired chords than this -> NA
 MIN_PUPIL_COVERAGE = 0.5  # a chord needs pupil data for at least half its window
-REACTION_DELAY = 1.0      # s; each chord's window starts this long after its onset (Study 1)
+REACTION_DELAY = plot_trials.REACTION_DELAY   # s; each chord window starts this long after its onset (Study 1)
 MEDIAN_KERNEL = 5         # slider smoothing (Study 1: fifth-order moving median)
 TIME_STEP = 0.25          # s, grid of the time-based table
 MEASURES = ["pupil value", "pupil trend", "slider"]
