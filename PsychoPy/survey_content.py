@@ -104,11 +104,9 @@ PRE_TRIAL_REMINDER = ("Reminder", ["Try to focus on the center of the slider and
                                    PLEASANT_DEFINITION])
 
 # Intro page of the eye tracker check (after the practice sequence and after every break):
-# (bold lead or None, text). "30 seconds" matches config.EYE_CHECK_MIN_DURATION.
+# (bold lead or None, text).
 EYE_CHECK_STEPS = [
-    ("Wait about 30 seconds.", "The experimenter is resetting the eye tracker from outside. Do not touch the mouse."),
-    (None, "If the pointer disappears, that is normal. Once \u201cStart\u201d is enabled, "
-           "move the mouse to the right to bring it back."),
+    (None, "If the pointer disappears, that is normal. Move the mouse to the right to bring it back."),
     (None, "On the next screen, follow the dot with your eyes."),
 ]
 

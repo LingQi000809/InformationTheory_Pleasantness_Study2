@@ -243,17 +243,15 @@ EYE_MODEL_EDGE_POINTS = [(-0.8, 0.75), (0, 0.75), (0.8, 0.75), (0.8, 0), (0.8, -
 
 
 def run_eye_check(win, steps):
-    """Intro page, then the look-around routine. Start unlocks after EYE_CHECK_MIN_DURATION so the
-    experimenter can reset the 3D model from outside first. Runs after the practice and each break."""
-    print(f"\n*** EYE CHECK: reset the 3D model in both eye windows now. "
-          f"Start unlocks for the participant in {config.EYE_CHECK_MIN_DURATION} s. ***\n")
+    """Intro page, then the look-around routine. Runs after the practice and each break; the
+    experimenter resets the 3D model beforehand (during the break's countdown)."""
+    print("\n*** EYE CHECK page: the 3D model should already be reset in both eye windows. ***\n")
     col = _Column(win)
     col.title("Eye Tracker Check")
     col.numbered(steps)
     col.centre()
     stims = col.stims
-    label, is_complete = _unlock_after(win, config.EYE_CHECK_MIN_DURATION, "Start")
-    ui.run_page(win, next_label=label, decorations=stims, is_complete=is_complete)
+    ui.run_page(win, next_label="Start", decorations=stims)
     run_eye_model_routine(win)
 
 

@@ -11,8 +11,9 @@ Session flow (block sizes from config.BLOCK_SIZES, e.g. 10/9/10/9):
   -> Block 3 -> Break -> Eye tracker check
   -> Block 4 -> Gold-MSI
 On break pages the Next button unlocks after BREAK_MIN_DURATION seconds; the experimenter
-goes in only if the headset needs re-fitting. The eye tracker check (intro page + follow-the-dot routine) lets Pupil Capture's
-3D eye model re-fit after the experimenter resets it; EYE_MODEL_KEY runs the routine on demand.
+goes in only if the headset needs re-fitting, and resets the 3D eye model from outside during the
+countdown. The eye tracker check (intro page + follow-the-dot routine) then lets Pupil Capture's
+3D eye model re-fit; EYE_MODEL_KEY runs the routine on demand.
 
 Structure per trial:
   0a. "Next sequence" page with the rating reminder; the participant clicks Start
