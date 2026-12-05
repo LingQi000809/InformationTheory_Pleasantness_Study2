@@ -56,8 +56,7 @@ PUPIL_CAPTURE_PORT = 50020
 # TESTING SHORTCUTS
 # ─────────────────────────────────────────────
 
-# TODO: change to false for final experiment
-ALLOW_SKIP = True   # SKIP_KEY jumps past the current page or trial; skipped answers are logged as NA
+ALLOW_SKIP = False   # SKIP_KEY jumps past the current page or trial; skipped answers are logged as NA
 SKIP_KEY   = "right"
 QUIT_KEY   = "escape"              # always active: ends the session cleanly and saves everything recorded so far
 
